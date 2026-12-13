@@ -1,5 +1,16 @@
 # Task workflow
 
+## Choosing the scope of work
+
+Distinguish discussion, review and implementation. Read-only questions need no task record. For changes, check [progress](progress.md), reuse the task ID and update only the affected areas. Keep feature requests with their tasks. Publishing, uploading and pushing require authorization covering the action. See the [standing authorization for main](#end-of-round-synchronization).
+
+- Use `start-project` for unfinished setup and `migrate-project-memory` for existing project guidance.
+- For consequential ambiguity, check the evidence first. Use `clarify-intent` only for unresolved choices, then return to the task. Handle straightforward changes directly.
+- Use `product-design` for features and experience trade-offs, considering both product and design. Use `system-architecture` for significant architecture, contract or module changes.
+- Use `prototype` when missing evidence could change the decision. Follow [experiment rules](#document-and-experiment-checks) before creating a workspace.
+
+Load only relevant skills. If a skill is unavailable, follow the documented workflow and report any gaps.
+
 ## Writing conventions
 
 Write Git commit messages in English, including the subject and any body. Follow the repository's commit format and include the assigned task ID. For example, `T-023 Add retry handling for failed exports`. Review the message before committing.
@@ -31,7 +42,7 @@ Write project documentation and updates in English, including task entries, veri
 
 ## Project documentation
 
-- Update a relevant existing document when it can hold the information clearly. Give durable architecture, interface contracts, verification guidance, and procedures a suitable document and link from the closest relevant index. Add major entry points to `AGENTS.md` with when to read them.
+- Update a relevant existing document when it can hold the information clearly. Give durable architecture, interface contracts, verification guidance, and procedures a suitable document and link from the closest relevant index. Link new topics from the [documentation index](README.md). Update the root guide only when a project-wide constraint or a required route changes.
 - When a confirmed decision is replaced, keep its ID and put the current rule first. Keep the dated prior rule, name the revision that superseded it, and identify the changed part for a partial replacement. Record the reason when documented and link the confirmation, task, and acceptance evidence when available. Keep the confirmation date separate from any verified implementation or release version. Update affected active requirements and acceptance instructions. Point historical guidance that may still be followed to the current rule.
 - Record small tasks inline in the task index. Use `tasks/YYYY-MM-DD-T-001-short-description.md` beside it by default when a task needs multiple rounds of investigation, substantial evidence, or a separate file for parallel edits. Keep the original ID and detail file across rounds. Preserve IDs and references to decisions and evidence when moving records, and verify the links.
 

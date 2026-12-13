@@ -51,3 +51,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
 - Verified default and accessibility-large empty states on iOS 18.6 Simulator and inspected the rendered phone fixture, Mac window and menu. Physical iPhone UI automation was unavailable without an additional agent, so physical verification covers the values returned to the app, not the screen layout. Fixed a Swift lint issue in the Mac recovery test fixture.
 - `./scripts/check` covers 23 routine tests, Swift lint, both debug builds and staged documentation. Three live hardware tests are opt-in. See T-005 for the separate read-only run. No physical disconnect or mode write attempted this round.
+
+## T-007 Simplify the project guide
+
+- Status **Completed**
+- 2026-12-13 · Started from a clean main at d514ea0. Moved task and skill instructions to the [workflow](task-workflow.md) and specialist links to the [index](README.md). Kept prerequisites, device-state distinctions, privacy and synchronization visible in the [root guide](../AGENTS.md).
+- Checked local links and section anchors from the root and index, including setup, UI, device boundaries and publication. Repeated read-only previews were stable. `./scripts/check` passed on macOS with 23 routine tests, both debug builds and staged documentation checks. Three opt-in hardware tests were skipped for this documentation change.
