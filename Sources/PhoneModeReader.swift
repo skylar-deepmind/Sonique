@@ -4,6 +4,7 @@
 
   enum PhoneReadFailure: Error, Equatable {
     case identity, session, lostAccessory, stream, notSent, finalAck
+    case opening, openingInput, openingOutput, pendingInput
     case silence, silentAfterRetry, acknowledged, incomplete, otherFrames
     case noReply(Int)
     case invalidReply(Int)
@@ -13,6 +14,10 @@
       switch self {
       case .identity: "无法核对耳机型号，已停止读取。"
       case .session: "已找到耳机，但无法打开音效服务。"
+      case .opening: "音效通信尚未就绪，未发送查询。"
+      case .openingInput: "接收通道尚未就绪，未发送查询。"
+      case .openingOutput: "发送通道尚未就绪，未发送查询。"
+      case .pendingInput: "接收通道有待处理的数据，读取超时。"
       case .lostAccessory: "读取时音效服务已断开，请重试。"
       case .stream: "音效通信中断，请重试。"
       case .notSent: "已打开音效服务，但查询未能发出。"
@@ -76,6 +81,7 @@
       status = .loading
       request = Task { [weak self, query] in
         guard !Task.isCancelled else { return }
+        let started = ContinuousClock.now
         let result: HeadsetRead
         do {
           result = .readOnly(try await query(binding))
@@ -92,9 +98,12 @@
         self.request = nil
         self.status = self.route() == binding ? result : .idle
         if report {
+          let elapsed = started.duration(to: .now).components
+          let milliseconds = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+          let prefix = "\(milliseconds) ms · "
           switch self.status {
-          case .readOnly(let mode): self.reportLaunch(mode.rawValue)
-          case .failure(let message): self.reportLaunch(message)
+          case .readOnly(let mode): self.reportLaunch(prefix + mode.rawValue)
+          case .failure(let message): self.reportLaunch(prefix + message)
           default: self.reportLaunch("expired")
           }
         }

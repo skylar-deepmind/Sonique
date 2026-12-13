@@ -25,9 +25,9 @@ Select LinkBuds Clip as the audio output, then tap **读取电量和固件** and
 
 In a local Debug build, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. Tap the result to read again. Leaving the app or changing outputs clears the result. The four tiles under **音效预览** only change the preview.
 
-If audio works but the mode is unavailable, tap **重新读取音效**. Right-only support is experimental. A [separate probe](docs/prototypes/2026-12-13-T-006-iphone-accessory.md) read the mode once with the Mac disconnected. [Sonique builds 4 and 5](docs/progress.md#t-006-check-whether-clip-exposes-an-iphone-compatible-service) received no data under similar conditions. Disconnecting the Mac did not guarantee a successful read.
+If audio works but the mode is unavailable, close other headphone control apps before tapping **重新读取音效**. Right-only support is experimental. A [separate probe](docs/prototypes/2026-12-13-T-006-iphone-accessory.md) read the mode once with the Mac disconnected. [Build 6](docs/prototypes/2026-12-13-T-006-stream-readiness.md) opened both streams but read no data even with Sound Connect closed.
 
-If the first query receives no data for two seconds, build 5 can repeat that query once within the original 10 seconds. It never reconnects the earphones. An unsuccessful query can report silence, incomplete input, a transport acknowledgement or other messages. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+Sonique waits for both communication streams to open. If the first query receives no data for two seconds, it can repeat that query once within the original 10 seconds. It never reconnects the earphones. A timeout reports whether a stream failed to open, data was pending or the query went unanswered. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
 
 For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 

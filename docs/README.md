@@ -12,3 +12,4 @@
 - [Read-only Clip experiment](prototypes/2026-12-13-T-003-clip-readback.md) records the evidence for the native Mac reader.
 - [iPhone service discovery](prototypes/2026-12-13-T-006-iphone-services.md) separates verified information reads from the open mode transport question.
 - [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) records right-only readback, notification timing and the limits of the single-host comparison.
+- [iPhone stream readiness](prototypes/2026-12-13-T-006-stream-readiness.md) compares public client behavior and tests the order of the first read and stream opening.

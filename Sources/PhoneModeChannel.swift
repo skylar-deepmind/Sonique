@@ -8,8 +8,25 @@
     private let wake: () -> Void
     private var exchange = PhoneModeExchange()
     private var active = false
+    private var inputOpened = false
+    private var outputOpened = false
     private var result: Result<Mode, Error>?
-    var timeout: PhoneReadFailure { exchange.timeout }
+    var timeout: PhoneReadFailure {
+      switch (inputOpened, outputOpened) {
+      case (false, false): .opening
+      case (false, true): .openingInput
+      case (true, false): .openingOutput
+      case (true, true): exchange.timeout
+      }
+    }
+
+    var deadlineFailure: PhoneReadFailure {
+      let reason = timeout
+      if (reason == .silence || reason == .silentAfterRetry) && input.hasBytesAvailable {
+        return .pendingInput
+      }
+      return reason
+    }
 
     init(
       input: InputStream, output: OutputStream,
@@ -41,7 +58,7 @@
 
     func checkedResult(at now: ContinuousClock.Instant = .now) throws -> Mode? {
       try validate()
-      if active, result == nil, exchange.timeout == .silence,
+      if active, result == nil, timeout == .silence,
         !input.hasBytesAvailable, output.hasSpaceAvailable
       {
         do {
@@ -60,6 +77,10 @@
         if event.contains(.errorOccurred) || event.contains(.endEncountered) {
           throw PhoneReadFailure.stream
         }
+        if event.contains(.openCompleted) {
+          if stream === input { inputOpened = true }
+          if stream === output { outputOpened = true }
+        }
         if stream === input && event.contains(.hasBytesAvailable) {
           var buffer = [UInt8](repeating: 0, count: 1024)
           let size = input.read(&buffer, maxLength: buffer.count)
@@ -72,6 +93,7 @@
             throw PhoneReadFailure.invalidReply(exchange.replies)
           }
         }
+        guard inputOpened && outputOpened else { return }
         do {
           try exchange.flush { bytes in
             output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
@@ -144,7 +166,7 @@
         try Task.checkCancellation()
         try validateRoute()
         guard ContinuousClock.now < deadline else {
-          if let streams { throw streams.timeout }
+          if let streams { throw streams.deadlineFailure }
           throw ClipFailure.timeout
         }
         if let streams {

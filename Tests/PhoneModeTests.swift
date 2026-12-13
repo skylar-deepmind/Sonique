@@ -43,6 +43,29 @@
     }
   }
 
+  @Test(arguments: [true, false])
+  @MainActor func phoneWaitsForBothDirectionsBeforeFirstQuery(inputFirst: Bool) throws {
+    let input = InputStream(data: Data())
+    let output = OutputStream.toMemory()
+    let streams = PhoneModeStreams(input: input, output: output, validate: {}, wake: {})
+    streams.open()
+    defer { streams.close() }
+    let first: Stream = inputFirst ? input : output
+    let second: Stream = inputFirst ? output : input
+    let sent = { output.property(forKey: .dataWrittenToMemoryStreamKey) as? Data }
+    streams.stream(first, handle: .openCompleted)
+    streams.stream(first, handle: .openCompleted)
+    streams.stream(output, handle: .hasSpaceAvailable)
+    #expect(streams.timeout == (inputFirst ? .openingOutput : .openingInput))
+    #expect(sent() == Data())
+    #expect(try streams.checkedResult(at: .now.advanced(by: .seconds(3))) == nil)
+    #expect(sent() == Data())
+    streams.stream(second, handle: .openCompleted)
+    streams.stream(output, handle: .hasSpaceAvailable)
+    #expect(sent() == Data(ClipQuery().request.encoded))
+    #expect(streams.timeout == .silence)
+  }
+
   @Test @MainActor func phoneReadsOnlyOnInputEventsAndIgnoresClosedStreams() throws {
     let input = InputStream(data: Data(reply([1, 0, 3, 0, 0, 0])))
     let output = OutputStream.toMemory()
@@ -50,16 +73,57 @@
     let streams = PhoneModeStreams(
       input: input, output: output, validate: {}, wake: { completions += 1 })
     streams.open()
-    #expect(streams.timeout == .notSent)
+    #expect(streams.timeout == .opening)
+    streams.stream(output, handle: .openCompleted)
+    streams.stream(input, handle: .openCompleted)
     streams.stream(output, handle: .hasSpaceAvailable)
     #expect(streams.timeout == .silence)
     #expect(input.hasBytesAvailable)
+    #expect(streams.deadlineFailure == .pendingInput)
     streams.stream(input, handle: .hasBytesAvailable)
     #expect(streams.timeout == .noReply(1))
     #expect(try streams.checkedResult() == nil)
     streams.close()
     streams.stream(input, handle: .endEncountered)
     #expect(completions == 0)
+  }
+
+  @Test @MainActor func phoneDoesNotSendAfterClosingDuringSetup() throws {
+    let input = InputStream(data: Data())
+    let output = OutputStream.toMemory()
+    let streams = PhoneModeStreams(input: input, output: output, validate: {}, wake: {})
+    streams.open()
+    streams.stream(output, handle: [.openCompleted, .hasSpaceAvailable])
+    #expect(streams.deadlineFailure == .openingInput)
+    streams.close()
+    streams.stream(input, handle: .openCompleted)
+    #expect(try streams.checkedResult(at: .now.advanced(by: .seconds(3))) == nil)
+    #expect(streams.deadlineFailure == .openingInput)
+  }
+
+  @Test(arguments: [true, false])
+  func phoneNotificationCannotAdvanceQuerySequence(beforeVersion: Bool) throws {
+    var session = PhoneModeExchange()
+    var bytes: [UInt8] = []
+    let send: ([UInt8]) -> Int = { packet in
+      bytes += packet
+      return packet.count
+    }
+    let notice = MDRFrame(table: 12, sequence: 1, payload: [0xa9, 0, 0]).encoded[...]
+    let version = reply([1, 0, 3, 0, 0, 0])
+    try session.flush(send)
+    for input in beforeVersion ? [notice, version] : [version, notice] {
+      try session.receive(input)
+      try session.flush(send)
+    }
+    var decoder = MDRFrame.Decoder()
+    let frames = try bytes.compactMap { try decoder.append($0) }
+    let requests = frames.filter { $0.table == 12 }
+    #expect(requests.map(\.sequence) == [0, 1])
+    #expect(requests.map(\.payload) == [[0, 0], [4, 1]])
+    #expect(frames.filter { $0.table == 1 }.count == 2)
+    #expect(session.replies == 1)
+    #expect(session.mode == nil)
   }
 
   @Test @MainActor func phoneReportsStreamFailureOnce() throws {
@@ -84,13 +148,14 @@
     streams.open()
     defer { streams.close() }
     streams.stream(output, handle: .hasSpaceAvailable)
-    #expect(streams.timeout == .notSent)
+    #expect(streams.timeout == .opening)
     #expect(throws: PhoneReadFailure.lostAccessory) { try streams.checkedResult() }
   }
 
   @Test @MainActor func phoneShowsFailureStageWithoutSelectingAMode() async {
     for reason in [
       PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
+      .opening, .openingInput, .openingOutput, .pendingInput,
       .silence, .silentAfterRetry, .acknowledged, .incomplete, .otherFrames, .noReply(3),
       .invalidReply(5), .changed,
     ] {
@@ -160,6 +225,8 @@
       input: input, output: output,
       validate: { if !valid { throw PhoneReadFailure.lostAccessory } }, wake: {})
     streams.open()
+    streams.stream(input, handle: .openCompleted)
+    streams.stream(output, handle: .openCompleted)
     streams.stream(output, handle: .hasSpaceAvailable)
     let after = ContinuousClock.now.advanced(by: .seconds(3))
     valid = false
