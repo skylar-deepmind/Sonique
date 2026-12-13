@@ -3,7 +3,7 @@ id: EXP-003
 task: T-006
 title: "Read Clip mode through an iPhone accessory session"
 type: experiment
-status: inconclusive
+status: partial
 created: "2026-12-13"
 updated: "2026-12-13"
 owner: "Sonique"
@@ -39,4 +39,12 @@ The original signed Sonique 0.1 build was reinstalled and verified in the phone'
 
 ### Follow-up
 
-[Sony's Clip guide](https://helpguide.sony.net/mdr/2999/v1/en/index.html) also lists model YY2999. The first probe did not test that alias or retain raw device fields. A revised isolated build checks the exact alias, rejects partial matches and reports only match categories. Eleven synthetic checks passed. This is a hypothesis, not an observed model value. The external workspace is retained for an independently authorized follow-up. Keep iPhone mode tiles in preview.
+[Sony's Clip guide](https://helpguide.sony.net/mdr/2999/v1/en/index.html) also lists model YY2999. The first probe did not test that alias or retain raw device fields. A revised isolated build checks the exact alias, rejects partial matches and reports only match categories. Eleven synthetic checks passed.
+
+### Second authorized launch · Both earbuds
+
+Supported for a two-ear read. The user confirmed both earbuds were in use. In one attempt on a physical iPhone, the revised probe matched the current Clip audio route at 11 ms, identified one eligible accessory by model YY2999 at 21 ms and created a session at 25 ms. The accessory name alone did not match. Times are relative to the start of the foreground check, not app launch.
+
+The first valid reply arrived at 955 ms. All seven checks passed: protocol version, Clip model, firmware, capabilities and three effect flags. The complete snapshot indicated **标准** (Standard) at 1.279 seconds. Only queries and acknowledgements were sent. The console attachment timed out after the completed read. The original signed Sonique 0.1 build was reinstalled and verified.
+
+This establishes feasibility for one development build, not independent confirmation of the current setting, reliable recognition, right-only operation or switching. Keep the probe outside Git for a separately authorized right-only comparison. Keep mode tiles in preview in the installed app.

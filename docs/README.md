@@ -11,4 +11,4 @@
 - [Architecture](decisions/2026-12-13-T-001-routing.md) guides device work, platform boundaries and hardware risks.
 - [Read-only Clip experiment](prototypes/2026-12-13-T-003-clip-readback.md) records the evidence for the native Mac reader.
 - [iPhone service discovery](prototypes/2026-12-13-T-006-iphone-services.md) separates verified information reads from the open mode transport question.
-- [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) documents the identity check that stopped the first readback attempt.
+- [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) documents a successful two-ear mode read after an initial identity mismatch.
