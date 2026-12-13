@@ -6,7 +6,7 @@ A listener who already uses Sony | Sound Connect wants to reliably find their he
 
 ## Scope and acceptance
 
-Start with a runnable project on both platforms. Show what the OS can see, let the listener recover from stale results and distinguish detection from the ability to adjust sound. A later control path must verify the setting on the intended device. Keep other inconveniences open until a concrete use case appears. Other operating systems are outside the initial scope. Sonique is now a public GPL-3.0-only project.
+Start with a runnable project on both platforms. Show what the OS can see, let the listener recover from stale results and distinguish detection from the ability to adjust sound. Require device readback before confirming a setting. See [T-004](progress.md) for Mac controls and the remaining iPhone work. Keep other inconveniences open until a concrete use case appears. Other operating systems are outside the initial scope. Sonique is now a public GPL-3.0-only project.
 
 See [decisions](decisions.md) for open choices and [progress](progress.md) for verification.
 

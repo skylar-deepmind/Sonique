@@ -69,3 +69,14 @@ private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
   state.refresh { [xm5] }
   #expect(state.headset == .idle)
 }
+
+@Test func onlyVerifiedAndWritableSnapshotsEnableChanges() {
+  for status in [
+    HeadsetRead.idle, .loading, .failure("Unavailable"), .switching(.standard), .readOnly(.voice),
+  ] {
+    #expect(!status.canChange)
+  }
+  #expect(HeadsetRead.switching(.voice).confirmed == nil)
+  #expect(HeadsetRead.result(.voice).canChange)
+  #expect(HeadsetRead.result(.voice).confirmed == .voice)
+}

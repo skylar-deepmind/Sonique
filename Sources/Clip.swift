@@ -60,13 +60,33 @@ enum Mode: String, CaseIterable, Sendable {
 enum HeadsetRead: Equatable {
   case idle, loading
   case result(Mode)
+  case switching(Mode)
+  case readOnly(Mode)
   case failure(String)
+
+  var pending: Bool {
+    if case .switching = self { return true }
+    return self == .loading
+  }
+
+  var confirmed: Mode? {
+    switch self {
+    case .result(let mode), .readOnly(let mode): mode
+    default: nil
+    }
+  }
+
+  var canChange: Bool {
+    if case .result = self { return true }
+    return false
+  }
 
   var title: String {
     switch self {
     case .idle: "读取耳机音效"
     case .loading: "正在读取…"
-    case .result(let mode): "上次读取 · " + mode.rawValue
+    case .result(let mode), .readOnly(let mode): "上次读取 · " + mode.rawValue
+    case .switching(let mode): "正在切换至" + mode.rawValue + "…"
     case .failure: "重新读取"
     }
   }

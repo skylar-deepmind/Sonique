@@ -75,7 +75,7 @@ struct Panel: View {
           .padding(.horizontal, 16).frame(minHeight: 38)
           .background(.white.opacity(0.9), in: Capsule())
         }
-        .disabled(state.headset == .loading)
+        .disabled(state.headset.pending)
         .accessibilityHint("从耳机重新读取音效")
         .padding(.top, 12)
         if case .failure(let message) = state.headset {
@@ -140,15 +140,26 @@ struct Panel: View {
   }
 
   private var previewTitle: some View {
-    Text("音效预览").font(.headline).accessibilityAddTraits(.isHeader)
+    Text(readMode == nil ? "音效预览" : "耳机音效").font(.headline).accessibilityAddTraits(.isHeader)
   }
 
   private var previewNotice: some View {
-    Text("仅演示操作，不改变耳机音效").font(.footnote).foregroundStyle(muted)
+    Text(modeHint).font(.footnote).foregroundStyle(muted)
+  }
+
+  private var modeHint: String {
+    guard readMode != nil else { return "仅演示操作，不改变耳机音效" }
+    if state.detection != .available && state.detection != .current { return "请先连接耳机" }
+    switch state.headset {
+    case .result: return "点按即可切换"
+    case .switching: return "正在确认耳机设置"
+    case .readOnly: return "当前固件仅支持读取"
+    default: return "读取后可切换"
+    }
   }
 
   private func tile(_ mode: Mode) -> some View {
-    let selected = state.preview == mode
+    let selected = (readMode == nil ? state.preview : state.headset.confirmed) == mode
     let layoutAxis =
       layout == .list ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 14))
     return Button {
@@ -178,7 +189,9 @@ struct Panel: View {
         }
       }
     }
-    .accessibilityLabel(mode.rawValue + "，操作预览")
+    .disabled(readMode != nil && !state.headset.canChange)
+    .opacity(readMode != nil && state.headset.confirmed == nil ? 0.62 : 1)
+    .accessibilityLabel(readMode == nil ? mode.rawValue + "，操作预览" : mode.rawValue)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

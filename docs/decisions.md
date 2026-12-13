@@ -20,3 +20,8 @@
 
 - D-002 · Confirmed. Public personal GitHub repository Sonique, with sensitive data excluded from history. Use the [publication checks](task-workflow.md#public-repository-checks).
 - D-003 · Confirmed GPL-3.0. Use [version 3 only](../LICENSE) for the public code. Revisit only with explicit authorization.
+
+## T-003 and T-004 · 2026-12-13
+
+- [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
+- [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.

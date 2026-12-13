@@ -2,7 +2,8 @@
   import Foundation
 
   enum ClipFailure: Error {
-    case disconnected, permission, ambiguous, unsupported, malformed, timeout, inconsistent
+    case disconnected, permission, ambiguous, unsupported, malformed, timeout, writeTimeout,
+      readbackTimeout, inconsistent
   }
 
   // MDR uses byte stuffing around a length-prefixed message and an additive checksum.
@@ -142,5 +143,96 @@
       step = next
       return [ack, request]
     }
+  }
+
+  /// An exchange owns exactly one transport. Only a subsequent GET can confirm a write.
+  struct ClipTransaction {
+    private enum Phase { case initial, writing, settling, checking }
+    private var phase = Phase.initial
+    private var query = ClipQuery()
+    private let target: Mode?
+    private var originalDistance: UInt8?
+    private var commands: [[UInt8]] = []
+    private var sequence: UInt8 = 0
+    private(set) var reading: ClipReading?
+    var timeout: ClipFailure {
+      switch phase {
+      case .initial: .timeout
+      case .writing, .settling: .writeTimeout
+      case .checking: .readbackTimeout
+      }
+    }
+
+    var settling: Bool { phase == .settling }
+    var start: MDRFrame { query.request }
+
+    init(target: Mode? = nil) { self.target = target }
+
+    private mutating func next(_ payload: [UInt8]) -> MDRFrame {
+      sequence ^= 1
+      return MDRFrame(table: 12, sequence: sequence, payload: payload)
+    }
+
+    mutating func verify() -> MDRFrame {
+      phase = .checking
+      query = ClipQuery()
+      return next(query.request.payload)
+    }
+
+    private func command(_ effect: Mode, enabled: Bool, distance: UInt8) -> [UInt8]? {
+      let value: UInt8 = enabled ? 0 : 1
+      switch effect {
+      case .standard: return nil
+      case .background: return [0xe8, 9, value, distance]
+      case .voice: return [0xe8, 6, value]
+      case .leakage: return [0xe8, 7, value]
+      }
+    }
+
+    mutating func receive(_ frame: MDRFrame) throws -> [MDRFrame] {
+      guard reading == nil else { return [] }
+      switch phase {
+      case .initial, .checking:
+        var responses: [MDRFrame] = []
+        for reply in try query.receive(frame) {
+          if reply.table == 1 {
+            responses.append(reply)
+          } else {
+            responses.append(next(reply.payload))
+          }
+        }
+        guard let sample = query.reading else { return responses }
+        if phase == .checking {
+          guard sample.mode == target, sample.distance == originalDistance,
+            sample.firmware == Self.supportedFirmware
+          else { throw ClipFailure.inconsistent }
+        }
+        guard let target, sample.mode != target else {
+          reading = sample
+          return responses
+        }
+        guard sample.firmware == Self.supportedFirmware else { throw ClipFailure.unsupported }
+        originalDistance = sample.distance
+        commands = [
+          command(sample.mode, enabled: false, distance: sample.distance),
+          command(target, enabled: true, distance: sample.distance),
+        ].compactMap { $0 }
+        phase = .writing
+        responses.append(next(commands.removeFirst()))
+        return responses
+      case .writing, .settling:
+        if [12, 14].contains(frame.table) {
+          return [MDRFrame(table: 1, sequence: frame.sequence ^ 1, payload: [])]
+        }
+        guard phase == .writing, frame.table == 1, frame.payload.isEmpty,
+          frame.sequence == (sequence ^ 1)
+        else { return [] }
+        if !commands.isEmpty { return [next(commands.removeFirst())] }
+        phase = .settling
+        return []
+      }
+    }
+
+    static let supportedFirmware = "2.0.3"
   }
 #endif

@@ -20,9 +20,9 @@ Build a native starter on each platform, implement read-only route detection, ex
 | A2 | Mac lists Clip but another output is current | Refresh | Identify the available Clip separately | Fixture and Core Audio inventory |
 | A3 | Another model, a wired namesake or no route | Launch | No false Clip success. iOS only describes the session output | Fixture and simulator |
 | A4 | Route changes, read fails or app returns | Observe or retry | Replace stale state, show a recovery action and never change playback | Transition tests and manual smoke |
-| A5 | No verified control channel | Choose any of the four options | One local selection, clearly marked as preview. No device success or persistence | State tests and rendered examples |
-| A6 | Future verified session on a physical Clip | Choose each advertised mode, disconnect during a change and reconnect | Only matching readback confirms a mode. Clear stale results and withhold unavailable options | Pending hardware validation by platform and firmware |
+| A5 | No verified control channel | Inspect the four choices | Mac keeps controls disabled until verification. iPhone marks a local selection as preview only | State tests and rendered examples |
+| A6 | Verified session on a physical Clip | Choose each advertised mode, disconnect during a change and reconnect | Only matching readback confirms a mode. Clear stale results and withhold unavailable options | Mac 2.0.3 switching verified. Disconnect and iPhone validation pending |
 
 ## Stopping conditions and deferred items
 
-Stop startup after A1–A5 have repeatable checks, two runnable targets and documented gaps. A6 is the next hardware milestone. Do not claim the original reliability problem is resolved from route names or UI tests. Measure cold launches, reconnects and time to confirmed mode on each real platform before making that claim. Record actual results in [progress](progress.md).
+Stop startup after A1–A5 have repeatable checks, two runnable targets and documented gaps. A6 continues after startup. See T-004 for live Mac controls. Do not claim the original reliability problem is resolved from route names or UI tests. Measure cold launches, reconnects and time to confirmed mode on each real platform before making that claim. Record actual results in [progress](progress.md).

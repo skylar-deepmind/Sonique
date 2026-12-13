@@ -4,7 +4,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Current stage
 
-[A1–A5](project-prompt.md) are complete. The Mac read path is verified. Next, exercise [A6](project-prompt.md) with bounded changes and restoration.
+[A1–A5](project-prompt.md) are complete. Mac mode switching has physical evidence on firmware 2.0.3. Remaining [A6](project-prompt.md) coverage includes controlled disconnects and physical iPhone transport. No claim of improved reliability over Sound Connect.
 
 ## T-002 Prepare the public repository
 
@@ -26,3 +26,11 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - EXP-001 · If a single connected Clip exposes the expected service and answers read-only model, firmware and listening queries, use a native Mac transport for the next step. Otherwise record the last verified layer and leave mode selection in preview. Stop at ambiguity, denied permission, a failed handshake or timeout. Do not pair, change settings or record identifiers.
 - [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md) supported the native Mac approach. Added ACT-003 and updated ADR-001. Proceed with an independently implemented read-only client and synthetic tests. No raw data or probe code in the source tree.
 - Added an on-demand, sandboxed Mac reader and opt-in live test. `./scripts/check` passed for both app targets. Protocol fixtures exercised all four modes, escaped bytes, corrupt frames, missing capabilities, wrong model and contradictory flags. `SONIQUE_LIVE_READ=1 swift test --filter ProtocolTests` passed all five protocol tests including a physical read. The first app read waited on Bluetooth authorization. After authorization two reads succeeded, including a refresh with a different preview selection. Reviewed three renderings. No device changes in this step.
+
+## T-004 Switch and verify listening modes on Mac
+
+- Status **Completed**
+- 2026-12-13 · Authorized a bounded physical test covering all four listening modes with restoration. Gate writes on one verified Clip, the tested firmware and complete capability and mode responses. Keep background distance. No pairing, firmware update, route, volume or EQ writes.
+- Built the transaction state machine and connected Mac tiles to it. Added tests for stale acknowledgements, firmware gating, background distance, confirmation, unsupported modes, contradictory results and inactive controls. The current [architecture](decisions/2026-12-13-T-001-routing.md) and [interaction](design/2026-12-13-T-001-clip.md) supersede the Mac preview.
+- The first rapid sequence timed out after two confirmed changes. An independent read found Standard. Added serialized channel access and an 850 ms interval after closing. The next opt-in physical run passed in 9.5 s, exercising all four modes and independently verifying the restored starting mode and distance. The precise cause of the first timeout is unproven.
+- `./scripts/check` passed Swift lint, 16 routine tests and both builds. Two hardware tests are excluded by default and were exercised separately. The sandboxed Mac app read Standard, showed a pending state and confirmed Standard on re-selection. Actual changes were verified through the same transport using the physical test. Reviewed all three example layouts. No iPhone hardware or deliberate disconnect test.
