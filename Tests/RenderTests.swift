@@ -8,7 +8,14 @@
     let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .appendingPathComponent(".build/previews")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    for (layout, mobile) in PanelLayout.allCases.map({ ($0, false) }) + [(.grid, true)] {
+    let mobileCases: [(PanelLayout, String, HeadsetRead?)] = [
+      (.grid, "phone", nil),
+      (.grid, "phone-read", .readOnly(.voice)),
+      (.list, "phone-large", .loading),
+      (.compact, "phone-retry", .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")),
+    ]
+    let desktop = PanelLayout.allCases.map { ($0, String(describing: $0), nil as HeadsetRead?) }
+    for (layout, name, mode) in desktop + mobileCases {
       var state = ClipState()
       state.refresh { [Output(name: "LinkBuds Clip", bluetooth: true, current: true)] }
       state.headset = .result(.voice)
@@ -16,12 +23,13 @@
       details.acceptBattery(Data([87]))
       details.acceptFirmware(Data("2.0.3".utf8))
       let content: AnyView
-      if mobile {
+      if name.hasPrefix("phone") {
         state.selectPreview(.background)
         content = AnyView(
           Panel(
             state: state, layout: layout, refresh: {}, select: { _ in },
-            phoneStatus: .information(details), readDetails: {}))
+            phoneMode: mode.map { ($0, {}) }, phoneStatus: .information(details), readDetails: {}
+          ).dynamicTypeSize(name == "phone-large" ? .accessibility1 : .large))
       } else if layout == .menu {
         content = AnyView(
           QuickPanel(
@@ -30,7 +38,7 @@
         content = AnyView(
           Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {}))
       }
-      let filename = mobile ? "phone.png" : "\(layout).png"
+      let filename = name + ".png"
       let width = layout == .menu ? 344 : 390
       let view =
         content

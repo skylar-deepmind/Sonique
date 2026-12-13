@@ -16,6 +16,8 @@ build_target() {
 }
 build_target SoniqueMac "platform=macOS,arch=$(uname -m)" CODE_SIGN_IDENTITY=-
 build_target SoniquePhone 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+phone_plist=.build/xcode/Build/Products/Debug-iphonesimulator/Sonique.app/Info.plist
+plutil -extract UISupportedExternalAccessoryProtocols.0 raw -o - "$phone_plist" | grep -Fxq 'jp.co.sony.songpal.mdr.link2'
 python3 .codex/check_workflow_docs.py --staged
 git diff --check
 git diff --cached --check

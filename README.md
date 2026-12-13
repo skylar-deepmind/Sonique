@@ -5,7 +5,7 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 | Platform | Available now |
 | --- | --- |
 | macOS 14+ | Detect available and current outputs. Read and change modes on a verified Clip running firmware 2.0.3. |
-| iOS 17+ | Read battery and firmware for the current Clip output. Mode tiles are previews only. |
+| iOS 17+ | Read battery and firmware for the current Clip output. Local Debug builds can also read the listening mode. The four tiles remain previews. |
 
 ## Use on Mac
 
@@ -23,7 +23,9 @@ Click the waveform in the Mac menu bar to use the same four controls while the m
 
 Select LinkBuds Clip as the audio output, then tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
 
-The phone controls remain a local preview. The tested device did not expose the expected Bluetooth mode service on iOS.
+In a local Debug build, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. Tap the result to read again. Leaving the app or changing outputs clears the result. The four tiles under **音效预览** only change the preview.
+
+If audio works but the mode is unavailable, tap **重新读取音效**. If Clip is also connected to another device, you can try disconnecting it there first. A [right-ear-only trial](docs/prototypes/2026-12-13-T-006-iphone-accessory.md) succeeded with the Mac disconnected. The cause of earlier timeouts remains unknown.
 
 ## Run locally
 

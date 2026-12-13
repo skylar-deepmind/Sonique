@@ -15,11 +15,14 @@ private struct Press: ButtonStyle {
 }
 
 struct Panel: View {
+  typealias PhoneModeAction = (status: HeadsetRead, read: () -> Void)
+
   var state: ClipState
   var layout: PanelLayout
   var refresh: () -> Void
   var select: (Mode) -> Void
   var readMode: (() -> Void)? = nil
+  var phoneMode: PhoneModeAction? = nil
   var phoneStatus: PhoneStatus = .idle
   var readDetails: (() -> Void)? = nil
   @State private var refreshed = false
@@ -103,30 +106,33 @@ struct Panel: View {
             .padding(.top, 6)
         }
       }
-      if let readMode, state.detection == .current || state.detection == .available {
-        if layout == .menu && (state.headset.pending || state.headset.confirmed != nil) {
+      if let read = phoneMode?.read ?? readMode,
+        state.detection == .current || (readMode != nil && state.detection == .available)
+      {
+        let status = phoneMode?.status ?? state.headset
+        if layout == .menu && (status.pending || status.confirmed != nil) {
           HStack(spacing: 7) {
-            if state.headset.pending { ProgressView().controlSize(.small) }
-            Text(state.headset.title).font(.subheadline.weight(.medium)).foregroundStyle(violet)
+            if status.pending { ProgressView().controlSize(.small) }
+            Text(status.title).font(.subheadline.weight(.medium)).foregroundStyle(violet)
             Spacer()
           }.padding(.top, 8)
         } else {
-          Button(action: readMode) {
+          Button(action: read) {
             HStack(spacing: 7) {
-              Image(systemName: state.headset == .idle ? "earbuds" : "arrow.clockwise")
+              Image(systemName: status == .idle || phoneMode != nil ? "earbuds" : "arrow.clockwise")
                 .accessibilityHidden(true)
-              Text(state.headset.title)
+              Text(phoneMode == nil ? status.title : status.phoneTitle)
             }
             .font(.body.weight(.medium))
             .foregroundStyle(violet)
-            .padding(.horizontal, 16).frame(minHeight: 38)
+            .padding(.horizontal, 16).frame(minHeight: phoneMode == nil ? 38 : 44)
             .background(.white.opacity(0.9), in: Capsule())
           }
-          .disabled(state.headset.pending)
+          .disabled(status.pending)
           .accessibilityHint("从耳机重新读取音效")
           .padding(.top, 12)
         }
-        if case .failure(let message) = state.headset {
+        if case .failure(let message) = status {
           Text(message).font(.subheadline).foregroundStyle(muted)
             .multilineTextAlignment(.center).padding(.top, 6)
         }
@@ -144,7 +150,8 @@ struct Panel: View {
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, layout == .compact || readMode != nil ? 24 : 38).padding(.bottom, 14)
+        .padding(.top, layout == .compact || readMode != nil || phoneMode != nil ? 24 : 38)
+        .padding(.bottom, 14)
       } else {
         if case .readOnly = state.headset {
           Text(modeHint).font(.footnote).foregroundStyle(muted)

@@ -1,5 +1,16 @@
 import Foundation
 
+extension HeadsetRead {
+  var phoneTitle: String {
+    switch self {
+    case .readOnly(let mode): "上次读取的音效 · " + mode.rawValue
+    case .loading: "正在读取音效…"
+    case .failure: "重新读取音效"
+    default: "读取耳机音效"
+    }
+  }
+}
+
 struct PhoneInfo: Equatable {
   var battery: UInt8?
   var firmware: String?

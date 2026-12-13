@@ -106,12 +106,24 @@
   import AVFAudio
 
   enum SystemAudio {
-    static func read() -> [Output] {
+    private static func output(_ port: AVAudioSessionPortDescription) -> Output {
       let bluetooth: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]
-      return AVAudioSession.sharedInstance().currentRoute.outputs.map {
-        Output(name: $0.portName, bluetooth: bluetooth.contains($0.portType), current: true)
-      }
+      return Output(
+        name: port.portName, bluetooth: bluetooth.contains(port.portType), current: true)
     }
+
+    static func read() -> [Output] {
+      AVAudioSession.sharedInstance().currentRoute.outputs.map(output)
+    }
+
+    #if DEBUG
+      static func currentClipID() -> String? {
+        let ports = AVAudioSession.sharedInstance().currentRoute.outputs
+        guard ports.count == 1, let port = ports.first, output(port).matchesClip, !port.uid.isEmpty
+        else { return nil }
+        return port.uid
+      }
+    #endif
 
     @MainActor static func observe(_ refresh: @MainActor () -> Void) async {
       let events = NotificationCenter.default.notifications(

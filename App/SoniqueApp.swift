@@ -64,6 +64,10 @@ struct SoniqueApp: App {
   private struct PhonePanel: View {
     @State private var state = ClipState()
     @State private var details = PhoneReader()
+    #if DEBUG
+      @State private var modes = PhoneModeReader(
+        route: SystemAudio.currentClipID, query: PhoneModeChannel.read)
+    #endif
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -74,7 +78,7 @@ struct SoniqueApp: App {
             state: state,
             layout: typeSize.isAccessibilitySize || bounds.size.width < 350 ? .list : .grid,
             refresh: refresh, select: { state.selectPreview($0) },
-            phoneStatus: details.status,
+            phoneMode: modeAction, phoneStatus: details.status,
             readDetails: {
               refresh()
               details.update(current: state.detection == .current, force: true)
@@ -87,11 +91,31 @@ struct SoniqueApp: App {
       .onChange(of: phase) { _, new in
         if new == .active { refresh() }
         if new == .background { details.update(current: false) }
+        #if DEBUG
+          if new != .active { modes.refresh(active: false) }
+        #endif
       }
+    }
+
+    private var modeAction: Panel.PhoneModeAction? {
+      #if DEBUG
+        (
+          modes.status,
+          {
+            refresh()
+            if phase == .active { modes.read() }
+          }
+        )
+      #else
+        nil
+      #endif
     }
 
     private func refresh() {
       state.refresh(using: SystemAudio.read)
+      #if DEBUG
+        modes.refresh(active: phase == .active && state.detection == .current)
+      #endif
       details.update(current: phase != .background && state.detection == .current)
     }
   }

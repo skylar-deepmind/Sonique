@@ -4,11 +4,11 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — Mac supports four Clip modes. The iPhone probe read Standard with the right earbud alone and Mac disconnected. The restored app still reads only battery and firmware and previews modes.
-- **Confirmed next action** — Continue [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) with a local read-only iPhone integration. Proceed through routine checks without intermediate confirmations. Stop for required user actions or permissions.
-- **Recommendations** — Preserve independent audio, information, preview and verified mode state. Check app lifecycle recovery before comparing multipoint reliability.
+- **Current stage** — Mac supports four Clip modes. The iPhone probe read Standard with the right earbud alone and Mac disconnected. Local iPhone Debug 0.1 (2) adds on-demand mode readback. The four phone tiles remain previews.
+- **Confirmed next action** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), await the decision on installing the signed build for a manual read. The original Sonique 0.1 (1) was restored after the last probe.
+- **Recommendations** — First verify the integrated button with right-only audio. Then check foreground and refresh recovery before comparing multipoint reliability.
 - **Blockers and decisions needed** — Multipoint interference is unproven. Further installations and physical trials require approval. No setting changes or deliberate disconnections. Review manufacturer access before distribution.
-- **Resume here** — Follow [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) and [A9](project-prompt.md#acceptance-criteria). Keep the [mode query](../Sources/ClipProtocol.swift) independent of [iPhone details](../Sources/PhoneReader.swift) per [ADR-001](decisions/2026-12-13-T-001-routing.md).
+- **Resume here** — Follow [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) and [A9](project-prompt.md#acceptance-criteria). Check the [reader](../Sources/PhoneModeReader.swift) and [accessory session](../Sources/PhoneModeChannel.swift) against [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
 
 ## T-002 Prepare the public repository
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Integrate the verified read path in local iPhone builds without enabling writes.
+- Status **In progress** — Verify the integrated mode read on iPhone with permission.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -75,6 +75,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - `./scripts/check` passed on macOS with 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped. A9 remains open.
 - 2026-12-13 · [Notification and single-host comparison](prototypes/2026-12-13-T-006-iphone-accessory.md): both registration orders returned empty lists. With Mac disconnected, Standard read in 1.219 seconds and again in 1.208 seconds with only the right earbud active. An intervening loss of audio stopped discovery. Verified restoration of Sonique 0.1 after every installation. The observations support read-only integration but do not establish causality.
 - Verified synthetic notification timing, receipt recovery and interruption handling on iOS 18.6 Simulator. Eleven host simulations checked trial limits and restoration. `./scripts/check` passed on macOS with 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped.
+- 2026-12-13 · Added an independent 10-second read action to iPhone Debug 0.1 (2). Only a single current Clip route and a matching accessory can start a session. Leaving the foreground or replacing the output invalidates the last read. The local preview stays independent. See [ACT-006](design/2026-12-13-T-001-clip.md).
+- `./scripts/check` passed on macOS with 29 routine tests, lint, both Debug builds and staged documentation checks. Skipped three opt-in Mac hardware tests. Synthetic tests covered all four modes, fragmented streams, exact read-only traffic, ambiguous accessories, retry and delayed results. Inspected fixture layouts and the empty route at normal and accessibility sizes on iOS 18.6 Simulator. Verified the signed Debug app contains the reader and no change transaction. The Release simulator build excludes the accessory declaration and framework.
 
 ## T-007 Simplify the project guide
 
