@@ -4,8 +4,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) adds real mode controls to local iPhone Debug 0.1 (9) for Clip 2.0.3. The signed build has passed local checks. Installed build 7 previously read Standard once with the right earbud. Release retains preview tiles.
-- **Confirmed next action** — Verify one user-selected change from a supported right-only read on iPhone. Await approval for installation and user participation. Keep launch read-only. No automatic change, retry or restoration.
+- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) adds real mode controls to local iPhone Debug 0.1 (9) for Clip 2.0.3. Installed build 9 read Standard on the first session in 1.228 seconds with only the right earbud in use. Release retains preview tiles.
+- **Confirmed next action** — Record the outcome of the user-selected mode change from Standard on build 9. Leave the installed build in place. No automatic change, retry or restoration.
 - **Recommendations** — Check actual readback before testing other modes. Observe manual and foreground recovery in ordinary use for [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service). Follow the [agreed order](intent.md#ideas-for-later-evaluation--2026-12-13) for later work.
 - **Blockers and decisions needed** — Hardware switching and interrupted changes remain unverified on iPhone. Review manufacturer access before distribution. No dependence on Sound Connect.
 - **Resume here** — See [A6 and A9](project-prompt.md#acceptance-criteria), [ACT-007](design/2026-12-13-T-001-clip.md), [ADR-001](decisions/2026-12-13-T-001-routing.md), [reader](../Sources/PhoneModeReader.swift) and [session](../Sources/PhoneModeChannel.swift).
@@ -117,7 +117,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-009 Switch and verify listening modes on iPhone
 
-- Status **In progress** — Signed build 9 ready for a user-assisted physical trial. Verify one actual change and readback.
+- Status **In progress** — Build 9 installed. Right-only launch read verified. Await the result of the user-selected change.
 - 2026-12-13 · Started from clean main at a006961. [Q-003](decisions.md) prioritizes actual switching. Reused the Mac transaction for iPhone Debug with a fresh baseline, bound route and accessory, one 10-second session, a three-second minimum remaining before the first setting command, and full readback after settling. [ACT-007](design/2026-12-13-T-001-clip.md) replaces Debug preview tiles. Release retains previews.
 - `./scripts/check` passed on macOS with 60 routine tests, Swift lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. [Switch tests](../Tests/PhoneSwitchTests.swift) cover all 16 mode pairs, partial sends, premature acknowledgements, stale state, firmware, identity, distance, timeout, double taps, foreground loss, no replay and a complete in-memory stream exchange.
 - Inspected rendered connected, switching, failure and read-only states. An isolated iPhone 16 Simulator on iOS 18.6 showed disabled choices with no Clip at normal and accessibility sizes. Verified signed Debug 0.1 (9) includes the mode transaction and protocol. Release on Simulator excludes the transport, declaration and transaction. No iPhone installation or hardware switching during local checks.
+- 2026-12-13 · [A9](project-prompt.md#acceptance-criteria) on signed Debug 0.1 (9) from e145528. Verified the update from build 7, launch and retention on iPhone. With right-only audio and the Mac disconnected from Clip, one mode-first launch matched the current route and accessory, opened one session and completed all seven checks. Standard was read in 1,228 ms. No recovery session or automatic change. This duration covers the initial read only.
+- After installation, `./scripts/check` passed with 60 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped. The launch summary contains no outcome for a subsequent tap.
