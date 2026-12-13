@@ -5,7 +5,7 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 | Platform | Available now |
 | --- | --- |
 | macOS 14+ | Detect available and current outputs. Read and change modes on a verified Clip running firmware 2.0.3. |
-| iOS 17+ | Inspect the current audio session route and preview the controls. No headset changes. |
+| iOS 17+ | Read battery and firmware for the current Clip output. Mode tiles are previews only. |
 
 ## Use on Mac
 
@@ -18,6 +18,12 @@ A renamed device can be missed. Only the tested firmware and complete capability
 ### Menu bar
 
 Click the waveform in the Mac menu bar to use the same four controls while the main window is closed. Sonique only runs while the app is open. Use **打开 Sonique** to return to the main window or **退出** to quit. After Bluetooth authorization, a returning Clip triggers a fresh read. A transient read may retry once. Mode changes are never retried automatically.
+
+## Use on iPhone
+
+Select LinkBuds Clip as the audio output, then tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
+
+The phone controls remain a local preview. The tested device did not expose the expected Bluetooth mode service on iOS.
 
 ## Run locally
 
@@ -32,7 +38,7 @@ Open the generated Sonique.xcodeproj in Xcode and run SoniquePhone on an iPhone 
 
 ## Verify
 
-The check script runs Swift formatting checks, tests, native builds and staged documentation validation. Run `swift test` alone for the logic tests, read-only Mac inventory and three sample images under `.build/previews/`. The rendered previews use simulated data. Compare the Mac status to System Settings → Sound. The four Mac controls become live after a supported read.
+The check script runs Swift formatting checks, tests, native builds and staged documentation validation. Run `swift test` alone for the logic tests, read-only Mac inventory and sample layouts under `.build/previews/`. The rendered previews use simulated data. Compare the Mac status to System Settings → Sound. The four Mac controls become live after a supported read.
 
 With a single paired and connected Clip, run `SONIQUE_LIVE_READ=1 swift test --filter readConnectedClip` for an optional read-only device check. The Mac reader uses IOBluetooth and a small MDR V2 implementation informed by [community protocol research](https://github.com/mos9527/SonyHeadphonesClient/issues/62).
 

@@ -28,6 +28,7 @@ targets:
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取当前 LinkBuds Clip 的电量和固件版本，不会更改耳机设置。"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

@@ -20,6 +20,8 @@ struct Panel: View {
   var refresh: () -> Void
   var select: (Mode) -> Void
   var readMode: (() -> Void)? = nil
+  var phoneStatus: PhoneStatus = .idle
+  var readDetails: (() -> Void)? = nil
   @State private var refreshed = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -80,6 +82,27 @@ struct Panel: View {
       .multilineTextAlignment(layout == .grid ? .center : .leading)
       .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
       .padding(.top, layout == .grid || layout == .menu ? 0 : 24)
+      if let readDetails, state.detection == .current {
+        Button(action: readDetails) {
+          HStack(spacing: 8) {
+            if phoneStatus == .reading {
+              ProgressView().controlSize(.small)
+            } else {
+              Image(systemName: phoneStatus == .idle ? "battery.75percent" : "arrow.clockwise")
+                .accessibilityHidden(true)
+            }
+            Text(phoneStatus.title).multilineTextAlignment(.center)
+          }.font(.subheadline.weight(.medium)).foregroundStyle(violet)
+            .padding(.horizontal, 18).frame(minHeight: 44)
+            .background(.white.opacity(0.9), in: Capsule())
+        }
+        .accessibilityHint("读取耳机电量和固件版本")
+        .padding(.top, 12).disabled(phoneStatus == .reading)
+        if case .unavailable(let reason) = phoneStatus {
+          Text(reason).font(.footnote).foregroundStyle(muted).multilineTextAlignment(.center)
+            .padding(.top, 6)
+        }
+      }
       if let readMode, state.detection == .current || state.detection == .available {
         if layout == .menu && (state.headset.pending || state.headset.confirmed != nil) {
           HStack(spacing: 7) {

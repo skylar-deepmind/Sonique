@@ -14,11 +14,13 @@
     func controller(_ behavior: @escaping @MainActor (Int) async throws -> MacController.Sample)
       -> MacController
     {
-      MacController(outputs: { self.outputs }, authorized: { self.allowed }, backoff: .zero) {
-        mode, _ in
-        self.requests.append(mode)
-        return try await behavior(self.requests.count)
-      }
+      MacController(
+        outputs: { self.outputs }, authorized: { self.allowed }, backoff: .zero,
+        exchange: {
+          mode, _ in
+          self.requests.append(mode)
+          return try await behavior(self.requests.count)
+        })
     }
   }
 

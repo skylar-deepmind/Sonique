@@ -4,7 +4,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Current stage
 
-[A1–A5](project-prompt.md) are complete. Mac mode switching has physical evidence on firmware 2.0.3. Remaining [A6](project-prompt.md) coverage includes controlled disconnects and physical iPhone transport. No claim of improved reliability over Sound Connect.
+[A1–A5](project-prompt.md) are complete. Mac mode switching has physical evidence on firmware 2.0.3. Mac menu controls and iPhone battery and firmware reads have been exercised on hardware. Remaining [A6](project-prompt.md) coverage includes deliberate Bluetooth disconnects and an iPhone mode transport. No claim of improved reliability over Sound Connect.
 
 ## T-002 Prepare the public repository
 
@@ -45,5 +45,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Assess Core Bluetooth service discovery independently of the Mac RFCOMM transport.
+- Status **Completed**
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
+- [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
+- Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
+- Verified default and accessibility-large empty states on iOS 18.6 Simulator and inspected the rendered phone fixture, Mac window and menu. Physical iPhone UI automation was unavailable without an additional agent, so physical verification covers the values returned to the app, not the screen layout. Fixed a Swift lint issue in the Mac recovery test fixture.
+- `./scripts/check` covers 23 routine tests, Swift lint, both debug builds and staged documentation. Three live hardware tests are opt-in. See T-005 for the separate read-only run. No physical disconnect or mode write attempted this round.

@@ -18,10 +18,12 @@ Build a native starter on each platform, implement read-only route detection, ex
 | --- | --- | --- | --- | --- |
 | A1 | Clip is the current Bluetooth output | Launch or refresh | Identify Clip as current | Fixture and real host if available |
 | A2 | Mac lists Clip but another output is current | Refresh | Identify the available Clip separately | Fixture and Core Audio inventory |
-| A3 | Another model, a wired namesake or no route | Launch | No false Clip success. iOS only describes the session output | Fixture and simulator |
+| A3 | Another model, a wired namesake or no route | Launch | No false Clip success. iOS requires a matching session output before reading details | Fixture and simulator |
 | A4 | Route changes, read fails or app returns | Observe or retry | Replace stale state, show a recovery action and never change playback | Transition tests and manual smoke |
 | A5 | No verified control channel | Inspect the four choices | Mac keeps controls disabled until verification. iPhone marks a local selection as preview only | State tests and rendered examples |
-| A6 | Verified session on a physical Clip | Choose each advertised mode, disconnect during a change and reconnect | Only matching readback confirms a mode. Clear stale results and withhold unavailable options | Mac 2.0.3 switching verified. Disconnect and iPhone validation pending |
+| A6 | Verified session on a physical Clip | Choose each advertised mode, disconnect during a change and reconnect | Only matching readback confirms a mode. Clear stale results and withhold unavailable options | Mac 2.0.3 switching verified. Deliberate disconnects and iPhone mode control pending |
+| A7 | The Mac desktop app is running | Open the waveform in the menu bar and refresh | Menu and main window show one confirmed selection, without duplicating a write | Menu smoke and injected recovery tests |
+| A8 | Clip is the iPhone output | Allow Bluetooth and request details | Show available battery and firmware values, with no mode writes. Clear on route loss | Physical device read, decoder tests and simulator fallback |
 
 ## Stopping conditions and deferred items
 

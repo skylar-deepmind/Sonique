@@ -63,6 +63,7 @@ struct SoniqueApp: App {
 #else
   private struct PhonePanel: View {
     @State private var state = ClipState()
+    @State private var details = PhoneReader()
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -72,15 +73,26 @@ struct SoniqueApp: App {
           Panel(
             state: state,
             layout: typeSize.isAccessibilitySize || bounds.size.width < 350 ? .list : .grid,
-            refresh: refresh, select: { state.selectPreview($0) }
+            refresh: refresh, select: { state.selectPreview($0) },
+            phoneStatus: details.status,
+            readDetails: {
+              refresh()
+              details.update(current: state.detection == .current, force: true)
+            }
           )
           .frame(maxWidth: 520).frame(maxWidth: .infinity)
         }.background(Panel.backdrop.ignoresSafeArea()).scrollBounceBehavior(.basedOnSize)
       }
       .task { await SystemAudio.observe(refresh) }
-      .onChange(of: phase) { _, new in if new == .active { refresh() } }
+      .onChange(of: phase) { _, new in
+        if new == .active { refresh() }
+        if new == .background { details.update(current: false) }
+      }
     }
 
-    private func refresh() { state.refresh(using: SystemAudio.read) }
+    private func refresh() {
+      state.refresh(using: SystemAudio.read)
+      details.update(current: phase != .background && state.detection == .current)
+    }
   }
 #endif
