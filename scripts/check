@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+xcrun swift-format lint --strict --recursive App Sources Tests Package.swift
+swift test
+xcodegen generate
+build_target() {
+    local scheme="$1" destination="$2"
+    shift 2
+    xcodebuild -quiet -project Sonique.xcodeproj -scheme "$scheme" \
+        -configuration Debug -destination "$destination" \
+        -derivedDataPath .build/xcode "$@" build
+}
+build_target SoniqueMac "platform=macOS,arch=$(uname -m)" CODE_SIGN_IDENTITY=-
+build_target SoniquePhone 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+python3 .codex/check_workflow_docs.py --staged
+git diff --check
+git diff --cached --check
+echo 'Swift checks, tests, Mac and iOS Simulator builds, and staged documentation checks passed.'

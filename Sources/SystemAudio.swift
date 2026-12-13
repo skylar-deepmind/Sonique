@@ -1,0 +1,123 @@
+#if os(macOS)
+  import CoreAudio
+  import Foundation
+
+  enum SystemAudio {
+    private static let system = AudioObjectID(kAudioObjectSystemObject)
+    private enum ReadError: Error { case unavailable }
+
+    private static func address(
+      _ selector: AudioObjectPropertySelector,
+      scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+    )
+      -> AudioObjectPropertyAddress
+    {
+      AudioObjectPropertyAddress(
+        mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+
+    private static func size(_ id: AudioObjectID, _ property: AudioObjectPropertyAddress) throws
+      -> UInt32
+    {
+      var property = property
+      var count: UInt32 = 0
+      guard AudioObjectGetPropertyDataSize(id, &property, 0, nil, &count) == noErr else {
+        throw ReadError.unavailable
+      }
+      return count
+    }
+
+    private static func number(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) throws
+      -> UInt32
+    {
+      var property = address(selector)
+      var value: UInt32 = 0
+      var bytes = UInt32(MemoryLayout.size(ofValue: value))
+      guard AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &value) == noErr else {
+        throw ReadError.unavailable
+      }
+      return value
+    }
+
+    private static func name(_ id: AudioObjectID) throws -> String {
+      var property = address(kAudioObjectPropertyName)
+      var value: Unmanaged<CFString>?
+      var bytes = UInt32(MemoryLayout.size(ofValue: value))
+      guard AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &value) == noErr, let value
+      else {
+        throw ReadError.unavailable
+      }
+      return value.takeRetainedValue() as String
+    }
+
+    static func read() throws -> [Output] {
+      var property = address(kAudioHardwarePropertyDevices)
+      var bytes = try size(system, property)
+      guard bytes > 0 else { return [] }
+      let stride = MemoryLayout<AudioObjectID>.stride
+      guard Int(bytes).isMultiple(of: stride) else { throw ReadError.unavailable }
+      var devices = [AudioObjectID](repeating: 0, count: Int(bytes) / stride)
+      let status = devices.withUnsafeMutableBytes { buffer in
+        AudioObjectGetPropertyData(system, &property, 0, nil, &bytes, buffer.baseAddress!)
+      }
+      guard status == noErr else { throw ReadError.unavailable }
+      let current = try number(system, kAudioHardwarePropertyDefaultOutputDevice)
+      return try devices.prefix(Int(bytes) / stride).compactMap { id in
+        let transport = try number(id, kAudioDevicePropertyTransportType)
+        guard
+          transport == kAudioDeviceTransportTypeBluetooth
+            || transport == kAudioDeviceTransportTypeBluetoothLE,
+          try size(id, address(kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeOutput))
+            > 0,
+          try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
+        else { return nil }
+        return Output(name: try name(id), bluetooth: true, current: id == current)
+      }
+    }
+
+    @MainActor static func observe(_ refresh: @MainActor () -> Void) async {
+      let (events, continuation) = AsyncStream<Void>.makeStream(
+        bufferingPolicy: .bufferingNewest(1))
+      let listener: AudioObjectPropertyListenerBlock = { _, _ in continuation.yield(()) }
+      let selectors = [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices]
+      let registered = selectors.filter { selector in
+        var property = address(selector)
+        return AudioObjectAddPropertyListenerBlock(system, &property, .main, listener) == noErr
+      }
+      defer {
+        for selector in registered {
+          var property = address(selector)
+          AudioObjectRemovePropertyListenerBlock(system, &property, .main, listener)
+        }
+      }
+      refresh()
+      if registered.count < selectors.count {
+        // While the view is alive, recover from unavailable system listeners.
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(5)) } catch { return }
+          refresh()
+        }
+      } else {
+        for await _ in events { refresh() }
+      }
+    }
+  }
+#else
+  import AVFAudio
+
+  enum SystemAudio {
+    static func read() -> [Output] {
+      let bluetooth: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]
+      return AVAudioSession.sharedInstance().currentRoute.outputs.map {
+        Output(name: $0.portName, bluetooth: bluetooth.contains($0.portType), current: true)
+      }
+    }
+
+    @MainActor static func observe(_ refresh: @MainActor () -> Void) async {
+      let events = NotificationCenter.default.notifications(
+        named: AVAudioSession.routeChangeNotification)
+      refresh()
+      for await _ in events { refresh() }
+    }
+  }
+#endif

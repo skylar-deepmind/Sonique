@@ -1,0 +1,22 @@
+# Decision index
+
+## T-001 · 2026-12-13
+
+- D-001 · Confirmed by the [opening brief](intent.md). Target macOS and iOS only. Prioritize recognition and easier sound adjustment. Revisit platform scope on user request.
+- Q-001 · Confirmed by the user in round 1. Start with LinkBuds Clip only. Supersedes the initial two-model proposal for this milestone.
+- Q-002 · Confirmed by the user in round 1. The requested modes are “标准、背景音、人声增强、漏音抑制”. Drop generic EQ and ANC controls from the startup scope. Check the meaning and availability of each mode before designing writes.
+
+### Earlier proposals · superseded by round 1
+
+- Q-001 · Original proposal. Which models should lead? Consider a second model as a negative test case. Start with both for recognition and XM5 for control research unless the user prefers another order. Inventory alone cannot establish hardware control.
+- Q-002 · Original proposal. Which sound task matters most? Preset switching offers a short path. Manual EQ and ambient sound need separate capability checks. Preserve this choice independently of device recognition.
+
+### Startup recommendations · 2026-12-13
+
+- [PROD-001](design/2026-12-13-T-001-clip.md) · Light purple and four tiles provisionally accepted on 2026-12-13, superseding the initial unconfirmed layout proposal. Keep the list for accessibility and revisit styling with feedback.
+- [ADR-001](decisions/2026-12-13-T-001-routing.md) · Proposed native output readers and independent device verification. Revisit with A6 hardware evidence.
+
+## T-002 · 2026-12-13
+
+- D-002 · Confirmed. Public personal GitHub repository Sonique, with sensitive data excluded from history. Use the [publication checks](task-workflow.md#public-repository-checks).
+- D-003 · Confirmed GPL-3.0. Use [version 3 only](../LICENSE) for the public code. Revisit only with explicit authorization.

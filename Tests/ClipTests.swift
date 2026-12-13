@@ -1,0 +1,61 @@
+import Testing
+
+@testable import SoniqueKit
+
+private let clip = Output(name: "LinkBuds Clip", bluetooth: true, current: true)
+private let xm5 = Output(name: "WH-1000XM5", bluetooth: true, current: true)
+private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
+
+@Test func identifiesTheCurrentClip() {
+  #expect(Detection(outputs: [clip]) == .current)
+  #expect(Detection(outputs: [standby, clip]) == .current)
+  let normalized = Output(name: "  LINKbuds   CLIP ", bluetooth: true, current: true)
+  #expect(Detection(outputs: [normalized]) == .current)
+}
+
+@Test func distinguishesAnAvailableClip() {
+  #expect(Detection(outputs: [xm5, standby]) == .available)
+}
+
+@Test func rejectsWrongTransportAndFalseMatches() {
+  #expect(Detection(outputs: []) == .missing)
+  #expect(Detection(outputs: [xm5]) == .missing)
+  #expect(
+    Detection(outputs: [Output(name: clip.name, bluetooth: false, current: true)]) == .missing)
+  #expect(
+    Detection(outputs: [Output(name: "LinkBuds Clip copy", bluetooth: true, current: true)])
+      == .missing)
+}
+
+@Test func staleResultsAreClearedAndRetryWorks() {
+  enum Failure: Error { case unavailable }
+  var state = ClipState()
+  #expect(state.detection == .checking)
+  state.refresh { [clip] }
+  #expect(state.detection == .current)
+  state.refresh { throw Failure.unavailable }
+  #expect(state.detection == .failed)
+  state.refresh { [xm5] }
+  #expect(state.detection == .missing)
+  state.refresh { [clip] }
+  #expect(state.detection == .current)
+}
+
+@Test func previewIsEphemeralAndIndependent() {
+  var state = ClipState()
+  #expect(Mode.allCases.map(\.rawValue) == ["标准", "背景音", "人声增强", "漏音抑制"])
+  for mode in Mode.allCases {
+    state.selectPreview(mode)
+    #expect(state.preview == mode)
+    #expect(state.detection == .checking)
+  }
+  #expect(ClipState().preview == nil)
+}
+
+#if os(macOS)
+  @Test func hostInventoryIsReadable() throws {
+    let outputs = try SystemAudio.read()
+    print("Mac Clip observation: \(Detection(outputs: outputs))")
+    #expect(outputs.filter(\.current).count <= 1)
+  }
+#endif

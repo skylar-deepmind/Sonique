@@ -1,0 +1,185 @@
+import SwiftUI
+
+enum PanelLayout: CaseIterable {
+  case grid, list, compact
+}
+
+private let ink = Color(red: 0.12, green: 0.11, blue: 0.21)
+private let violet = Color(red: 0.32, green: 0.22, blue: 0.73)
+private let muted = Color(red: 0.34, green: 0.33, blue: 0.43)
+
+private struct Press: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.65 : 1).contentShape(Rectangle())
+  }
+}
+
+struct Panel: View {
+  var state: ClipState
+  var layout: PanelLayout
+  var refresh: () -> Void
+  var select: (Mode) -> Void
+  @State private var refreshed = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 9) {
+        Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(violet)
+          .accessibilityHidden(true)
+        Text("Sonique").font(.system(.title2, design: .rounded, weight: .bold))
+        Spacer()
+        Button {
+          refresh()
+          refreshed = true
+        } label: {
+          Image(systemName: refreshed ? "checkmark" : "arrow.clockwise")
+            .font(.body.bold()).foregroundStyle(violet)
+            .frame(width: 44, height: 44).background(.white.opacity(0.85), in: Circle())
+        }
+        .accessibilityLabel(refreshed ? "已刷新音频输出" : "刷新音频输出")
+        .task(id: refreshed) {
+          guard refreshed else { return }
+          try? await Task.sleep(for: .seconds(1))
+          refreshed = false
+        }
+      }
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      if layout == .grid {
+        ClipArt().padding(.top, 12).padding(.bottom, 8)
+      }
+      VStack(alignment: layout == .grid ? .center : .leading, spacing: 9) {
+        Text("LinkBuds Clip").font(.system(.largeTitle, design: .rounded, weight: .bold))
+          .accessibilityAddTraits(.isHeader)
+        HStack(spacing: 7) {
+          Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
+          Text(state.detection.title).font(.body.weight(.medium))
+        }
+        if let hint = state.detection.hint {
+          Text(hint).font(.subheadline).foregroundStyle(muted)
+        }
+      }
+      .multilineTextAlignment(layout == .grid ? .center : .leading)
+      .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
+      .padding(.top, layout == .grid ? 0 : 24)
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          previewTitle.fixedSize()
+          Spacer(minLength: 10)
+          previewNotice.fixedSize()
+        }
+        VStack(alignment: .leading, spacing: 5) {
+          previewTitle
+          previewNotice
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.top, layout == .compact ? 24 : 38).padding(.bottom, 14)
+      VStack(spacing: 12) {
+        switch layout {
+        case .grid:
+          HStack(spacing: 12) {
+            tile(.standard)
+            tile(.background)
+          }
+          HStack(spacing: 12) {
+            tile(.voice)
+            tile(.leakage)
+          }
+        case .list:
+          ForEach(Mode.allCases, id: \.self) { tile($0) }
+        case .compact:
+          HStack(spacing: 8) {
+            ForEach(Mode.allCases, id: \.self) { tile($0) }
+          }
+        }
+      }
+    }
+    .padding(.horizontal, layout == .compact ? 16 : 24)
+    .padding(.top, 16).padding(.bottom, 26)
+    .foregroundStyle(ink).buttonStyle(Press())
+  }
+
+  static var backdrop: some View {
+    LinearGradient(
+      colors: [
+        Color(red: 0.91, green: 0.9, blue: 1),
+        Color(red: 0.96, green: 0.96, blue: 0.99),
+      ],
+      startPoint: .top, endPoint: .center)
+  }
+
+  private var statusColor: Color {
+    switch state.detection {
+    case .current: Color(red: 0, green: 0.47, blue: 0.32)
+    case .available: violet
+    case .failed: .red
+    default: muted
+    }
+  }
+
+  private var previewTitle: some View {
+    Text("音效预览").font(.headline).accessibilityAddTraits(.isHeader)
+  }
+
+  private var previewNotice: some View {
+    Text("仅演示操作，不改变耳机音效").font(.footnote).foregroundStyle(muted)
+  }
+
+  private func tile(_ mode: Mode) -> some View {
+    let selected = state.preview == mode
+    let layoutAxis =
+      layout == .list ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 14))
+    return Button {
+      withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { select(mode) }
+    } label: {
+      layoutAxis {
+        ModeWave(mode: mode).foregroundStyle(selected ? .white : violet)
+        Text(mode.rawValue).font(layout == .compact ? .footnote.bold() : .body.bold())
+          .foregroundStyle(selected ? Color.white : ink)
+        if layout == .list {
+          Spacer(minLength: 0)
+          if selected {
+            Image(systemName: "checkmark.circle.fill").font(.footnote.bold())
+              .foregroundStyle(.white).accessibilityHidden(true)
+          }
+        }
+      }
+      .padding(.vertical, layout == .grid ? 26 : 18)
+      .padding(.horizontal, layout == .list ? 20 : 2)
+      .frame(maxWidth: .infinity)
+      .background(selected ? violet : Color.white, in: RoundedRectangle(cornerRadius: 21))
+      .overlay(alignment: .topTrailing) {
+        if selected && layout != .list {
+          Image(systemName: "checkmark.circle.fill").font(.footnote.bold())
+            .foregroundStyle(.white).padding(layout == .compact ? 5 : 12)
+            .accessibilityHidden(true)
+        }
+      }
+    }
+    .accessibilityLabel(mode.rawValue + "，操作预览")
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct ModeWave: View {
+  let mode: Mode
+
+  var body: some View {
+    HStack(spacing: 3) {
+      ForEach(heights.indices, id: \.self) { index in
+        Capsule().frame(width: 3.5, height: heights[index])
+      }
+    }
+    .frame(height: 32).accessibilityHidden(true)
+  }
+
+  private var heights: [CGFloat] {
+    switch mode {
+    case .standard: [6, 14, 22, 31, 22, 14, 6]
+    case .background: [7, 12, 16, 11, 7, 12, 16]
+    case .voice: [8, 19, 10, 31, 15, 25, 8]
+    case .leakage: [30, 24, 18, 12, 9, 6, 4]
+    }
+  }
+}

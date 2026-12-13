@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/check_task_record.py\"",
+            "statusMessage": "读取本轮起始状态",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/check_task_record.py\"",
+            "statusMessage": "检查本轮任务记录",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+# Start Sonique · T-001
+
+## Users, goals and inputs
+
+Help a Mac and iPhone listener locate LinkBuds Clip when Sound Connect misses them and reach four listening options directly. Inputs are the current OS audio outputs, foreground and route changes, a manual refresh and a chosen mode. See the [project scope](intent.md).
+
+## Confirmed scope and decision IDs
+
+[D-001, Q-001 and Q-002](decisions.md) cover macOS and iOS, LinkBuds Clip first and four options in order, 标准, 背景音, 人声增强 and 漏音抑制. These are the target outcomes. The following startup milestone is an engineering proposal under the requested Start Project workflow.
+
+## Deliverables and limits
+
+Build a native starter on each platform, implement read-only route detection, exercise the four choices locally with an explicit preview label and give the next contributor a single check command. No competing model controls, EQ editor, accounts, network service, firmware updates, audio interruption or unverified writes. Leave new inconveniences unallocated until observed.
+
+## Acceptance criteria
+
+| ID | Starting conditions | Action | Observable result | Verification |
+| --- | --- | --- | --- | --- |
+| A1 | Clip is the current Bluetooth output | Launch or refresh | Identify Clip as current | Fixture and real host if available |
+| A2 | Mac lists Clip but another output is current | Refresh | Identify the available Clip separately | Fixture and Core Audio inventory |
+| A3 | Another model, a wired namesake or no route | Launch | No false Clip success. iOS only describes the session output | Fixture and simulator |
+| A4 | Route changes, read fails or app returns | Observe or retry | Replace stale state, show a recovery action and never change playback | Transition tests and manual smoke |
+| A5 | No verified control channel | Choose any of the four options | One local selection, clearly marked as preview. No device success or persistence | State tests and rendered examples |
+| A6 | Future verified session on a physical Clip | Choose each advertised mode, disconnect during a change and reconnect | Only matching readback confirms a mode. Clear stale results and withhold unavailable options | Pending hardware validation by platform and firmware |
+
+## Stopping conditions and deferred items
+
+Stop startup after A1–A5 have repeatable checks, two runnable targets and documented gaps. A6 is the next hardware milestone. Do not claim the original reliability problem is resolved from route names or UI tests. Measure cold launches, reconnects and time to confirmed mode on each real platform before making that claim. Record actual results in [progress](progress.md).

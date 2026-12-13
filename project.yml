@@ -1,0 +1,40 @@
+name: Sonique
+options:
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    PRODUCT_NAME: Sonique
+    PRODUCT_BUNDLE_IDENTIFIER: local.sonique.clip
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  SoniqueMac:
+    type: application
+    platform: macOS
+    sources: [App, Sources]
+    settings:
+      base:
+        ENABLE_APP_SANDBOX: YES
+  SoniquePhone:
+    type: application
+    platform: iOS
+    sources: [App, Sources]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+schemes:
+  SoniqueMac:
+    build:
+      targets:
+        SoniqueMac: all
+  SoniquePhone:
+    build:
+      targets:
+        SoniquePhone: all
