@@ -39,8 +39,17 @@
       }
     }
 
-    func checkedResult() throws -> Mode? {
+    func checkedResult(at now: ContinuousClock.Instant = .now) throws -> Mode? {
       try validate()
+      if active, result == nil, exchange.timeout == .silence,
+        !input.hasBytesAvailable, output.hasSpaceAvailable
+      {
+        do {
+          try exchange.retrySilentQuery(at: now) { output.write($0, maxLength: $0.count) }
+        } catch {
+          throw PhoneReadFailure.stream
+        }
+      }
       return try result?.get()
     }
 

@@ -4,7 +4,7 @@
 
   enum PhoneReadFailure: Error, Equatable {
     case identity, session, lostAccessory, stream, notSent, finalAck
-    case silence, acknowledged, incomplete, otherFrames
+    case silence, silentAfterRetry, acknowledged, incomplete, otherFrames
     case noReply(Int)
     case invalidReply(Int)
     case changed
@@ -18,6 +18,7 @@
       case .notSent: "已打开音效服务，但查询未能发出。"
       case .finalAck: "未能完成最后确认，请重试。"
       case .silence: "已提交查询，未收到任何数据。"
+      case .silentAfterRetry: "已重试一次，仍未收到任何数据。"
       case .acknowledged: "只收到通信确认，未收到版本回复。"
       case .incomplete: "收到数据，但未能读出完整回复。"
       case .otherFrames: "收到其他消息，未收到版本回复。"
@@ -128,6 +129,8 @@
     private var receivedBytes = false
     private var receivedAck = false
     private var receivedOther = false
+    private var retryAt: ContinuousClock.Instant?
+    private var retried = false
 
     init() {
       outbound = query.request.encoded
@@ -138,11 +141,12 @@
 
     var timeout: PhoneReadFailure {
       if query.reading != nil { return .finalAck }
-      if requestRemaining > 0 && replies == 0 { return .notSent }
+      if requestRemaining > 0 && replies == 0 { return retried ? .stream : .notSent }
       if replies > 0 { return .noReply(replies) }
       if receivedOther { return .otherFrames }
       if receivedAck { return .acknowledged }
-      return receivedBytes ? .incomplete : .silence
+      if receivedBytes { return .incomplete }
+      return retried ? .silentAfterRetry : .silence
     }
 
     mutating func receive(_ bytes: ArraySlice<UInt8>) throws {
@@ -168,6 +172,21 @@
       }
     }
 
+    mutating func retrySilentQuery(
+      at now: ContinuousClock.Instant, send: ([UInt8]) -> Int
+    ) throws {
+      guard let retryAt, now >= retryAt, !retried, !receivedBytes, replies == 0,
+        outbound.isEmpty, requestRemaining == 0
+      else { return }
+      let initial = ClipQuery().request.encoded
+      let accepted = send(initial)
+      guard accepted >= 0 && accepted <= initial.count else { throw ClipFailure.disconnected }
+      guard accepted > 0 else { return }
+      retried = true
+      outbound = Array(initial.dropFirst(accepted))
+      requestRemaining = outbound.count
+    }
+
     mutating func flush(_ send: ([UInt8]) -> Int) throws {
       while !outbound.isEmpty {
         let count = send(outbound)
@@ -175,6 +194,9 @@
         guard count > 0 else { return }
         outbound.removeFirst(count)
         requestRemaining = max(0, requestRemaining - count)
+      }
+      if retryAt == nil && !receivedBytes {
+        retryAt = ContinuousClock.now.advanced(by: .seconds(2))
       }
     }
   }
