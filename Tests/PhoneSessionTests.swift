@@ -1,0 +1,209 @@
+#if DEBUG
+  import Foundation
+  import Testing
+  @testable import SoniqueKit
+
+  @MainActor private final class SessionFixture {
+    let input: InputStream
+    let output = OutputStream.toMemory()
+    let streams: PhoneModeStreams
+    private let sender: OutputStream
+
+    init() throws {
+      var source: InputStream?
+      var sink: OutputStream?
+      Stream.getBoundStreams(withBufferSize: 4096, inputStream: &source, outputStream: &sink)
+      input = try #require(source)
+      sender = try #require(sink)
+      streams = PhoneModeStreams(input: input, output: output, validate: {}, wake: {})
+      sender.open()
+    }
+
+    func ready() {
+      streams.stream(output, handle: .openCompleted)
+      streams.stream(input, handle: .openCompleted)
+      streams.stream(output, handle: .hasSpaceAvailable)
+    }
+
+    var sent: Data? {
+      output.property(forKey: .dataWrittenToMemoryStreamKey) as? Data
+    }
+
+    func deliver(_ bytes: [UInt8], signal: Bool = true) throws {
+      let written = sender.write(bytes, maxLength: bytes.count)
+      try #require(written == bytes.count && input.hasBytesAvailable)
+      if signal { streams.stream(input, handle: .hasBytesAvailable) }
+    }
+  }
+
+  @Test @MainActor func phoneCompletesAllChecksInFreshSessionAfterSilence() throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    let first = try SessionFixture()
+    let second = try SessionFixture()
+    var opened = 0
+    func tick(_ time: ContinuousClock.Instant) throws -> Mode? {
+      try attempt.poll(at: time, connectionID: 1) {
+        opened += 1
+        return opened == 1 ? first.streams : second.streams
+      }
+    }
+    _ = try tick(start)
+    first.ready()
+    let initial = Data(ClipQuery().request.encoded)
+    #expect(first.sent == initial)
+    _ = try tick(start.advanced(by: .milliseconds(2999)))
+    #expect(first.sent == initial)
+    let silent = ContinuousClock.now.advanced(by: .seconds(3))
+    _ = try tick(silent)
+    #expect(first.input.streamStatus == .closed && first.output.streamStatus == .closed)
+    _ = try tick(silent.advanced(by: .milliseconds(799)))
+    #expect(opened == 1)
+    let fresh = silent.advanced(by: .milliseconds(800))
+    _ = try tick(fresh)
+    #expect(opened == 2 && attempt.reopened)
+    second.ready()
+    #expect(second.sent == initial)
+    first.streams.stream(first.input, handle: .errorOccurred)
+    let replies: [[UInt8]] = [
+      [1, 0, 3, 0, 0, 0], [5, 1, 13] + Array("LinkBuds Clip".utf8),
+      [5, 2, 5] + Array("2.0.3".utf8), [7, 0, 4, 0xe6, 0, 0xeb, 0, 0xe8, 0, 0xe9, 0],
+      [0xe7, 9, 1, 0], [0xe7, 6, 0], [0xe7, 7, 1],
+    ]
+    for (index, payload) in replies.enumerated() {
+      #expect(try tick(fresh) == nil)
+      try second.deliver(MDRFrame(table: 12, sequence: UInt8(index % 2), payload: payload).encoded)
+    }
+    #expect(try tick(fresh) == .voice)
+    #expect(opened == 2)
+  }
+
+  @Test @MainActor func phoneNeverOpensAThirdSessionOrExtendsTheDeadline() throws {
+    let start = ContinuousClock.now
+    let deadline = start.advanced(by: .seconds(10))
+    let attempt = PhoneModeAttempt(deadline: deadline)
+    defer { attempt.close() }
+    var sessions: [SessionFixture] = []
+    for offset in [0, 4, 5, 9] {
+      _ = try attempt.poll(at: start.advanced(by: .seconds(offset)), connectionID: 2) {
+        let session = try SessionFixture()
+        sessions.append(session)
+        return session.streams
+      }
+      if offset == 0 || offset == 5 { sessions.last?.ready() }
+    }
+    #expect(sessions.count == 2)
+    #expect(throws: PhoneReadFailure.silentAfterReopen) {
+      try attempt.poll(at: deadline, connectionID: 2) { throw PhoneReadFailure.session }
+    }
+  }
+
+  @Test @MainActor func phoneIgnoresPendingRecoveryAfterCancellation() async throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    let first = try SessionFixture()
+    _ = try attempt.poll(at: start, connectionID: 1) { first.streams }
+    first.ready()
+    _ = try attempt.poll(at: start.advanced(by: .seconds(4)), connectionID: 1) { first.streams }
+    let pending = Task { @MainActor in
+      try attempt.poll(at: start.advanced(by: .seconds(5)), connectionID: 1) {
+        throw PhoneReadFailure.session
+      }
+    }
+    pending.cancel()
+    await #expect(throws: CancellationError.self) { try await pending.value }
+    #expect(!attempt.reopened)
+  }
+
+  @Test @MainActor func phoneDoesNotReplaceIfInputIsPendingOrTimeIsShort() throws {
+    for pending in [true, false] {
+      let start = ContinuousClock.now
+      let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+      defer { attempt.close() }
+      let first = try SessionFixture()
+      _ = try attempt.poll(at: start, connectionID: 3) { first.streams }
+      first.ready()
+      if pending { try first.deliver([0x3e], signal: false) }
+      let now = start.advanced(by: .seconds(pending ? 4 : 7))
+      _ = try attempt.poll(at: now, connectionID: 3) { throw PhoneReadFailure.session }
+      #expect(first.input.streamStatus != .closed)
+      #expect(first.streams.deadlineFailure == (pending ? .pendingInput : .silence))
+    }
+  }
+
+  @Test @MainActor func phoneReleasesOldReaderBeforeOpeningAnother() throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    weak var original: PhoneModeStreams?
+    do {
+      let first = try SessionFixture()
+      original = first.streams
+      _ = try attempt.poll(at: start, connectionID: 1) { first.streams }
+      first.ready()
+    }
+    _ = try attempt.poll(at: start.advanced(by: .seconds(4)), connectionID: 1) {
+      throw PhoneReadFailure.session
+    }
+    #expect(original == nil)
+    #expect(throws: PhoneReadFailure.reopenFailed) {
+      try attempt.poll(at: start.advanced(by: .seconds(5)), connectionID: 1) {
+        throw PhoneReadFailure.session
+      }
+    }
+    attempt.close()
+    #expect(throws: ClipFailure.disconnected) {
+      try attempt.poll(at: start.advanced(by: .seconds(6)), connectionID: 1) {
+        throw PhoneReadFailure.session
+      }
+    }
+  }
+
+  @Test(arguments: [nil, 2] as [Int?])
+  @MainActor func phoneAbortsRecoveryOnLossOrReplacement(_ replacement: Int?) throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    let first = try SessionFixture()
+    _ = try attempt.poll(at: start, connectionID: 1) { first.streams }
+    first.ready()
+    _ = try attempt.poll(at: start.advanced(by: .seconds(4)), connectionID: 1) { first.streams }
+    #expect(throws: PhoneReadFailure.lostAccessory) {
+      try attempt.poll(at: start.advanced(by: .seconds(5)), connectionID: replacement) {
+        throw PhoneReadFailure.session
+      }
+    }
+  }
+
+  @Test @MainActor func phoneNeverReplacesOnInputOrPartialSetup() throws {
+    let cases: [[UInt8]] = [
+      [], [0x3e], MDRFrame(table: 1, sequence: 1, payload: []).encoded,
+      MDRFrame(table: 14, sequence: 0, payload: [1]).encoded,
+      MDRFrame(table: 12, sequence: 0, payload: [1, 0, 3, 0, 0, 0]).encoded,
+    ]
+    for bytes in cases {
+      let start = ContinuousClock.now
+      let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+      defer { attempt.close() }
+      let first = try SessionFixture()
+      _ = try attempt.poll(at: start, connectionID: 1) { first.streams }
+      if !bytes.isEmpty {
+        first.ready()
+        try first.deliver(bytes)
+      }
+      for delay in [4, 5] {
+        _ = try attempt.poll(at: start.advanced(by: .seconds(delay)), connectionID: 1) {
+          throw PhoneReadFailure.session
+        }
+      }
+      #expect(first.input.streamStatus != .closed)
+      #expect(!attempt.reopened)
+    }
+    var partial = PhoneModeExchange()
+    try partial.flush { $0.count - 1 }
+    #expect(partial.submittedAt == nil)
+    #expect(partial.timeout == .notSent)
+  }
+#endif

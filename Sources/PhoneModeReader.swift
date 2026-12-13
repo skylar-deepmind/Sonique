@@ -5,7 +5,7 @@
   enum PhoneReadFailure: Error, Equatable {
     case identity, session, lostAccessory, stream, notSent, finalAck
     case opening, openingInput, openingOutput, pendingInput
-    case silence, silentAfterRetry, acknowledged, incomplete, otherFrames
+    case silence, silentAfterReopen, reopenFailed, acknowledged, incomplete, otherFrames
     case noReply(Int)
     case invalidReply(Int)
     case changed
@@ -23,7 +23,8 @@
       case .notSent: "已打开音效服务，但查询未能发出。"
       case .finalAck: "未能完成最后确认，请重试。"
       case .silence: "已提交查询，未收到任何数据。"
-      case .silentAfterRetry: "已重试一次，仍未收到任何数据。"
+      case .silentAfterReopen: "已重新打开音效服务，仍未收到数据。"
+      case .reopenFailed: "未能重新打开音效服务，请稍后重试。"
       case .acknowledged: "只收到通信确认，未收到版本回复。"
       case .incomplete: "收到数据，但未能读出完整回复。"
       case .otherFrames: "收到其他消息，未收到版本回复。"
@@ -34,10 +35,15 @@
     }
   }
 
+  struct PhoneModeSnapshot {
+    let mode: Mode
+    let reopened: Bool
+  }
+
   @MainActor @Observable final class PhoneModeReader {
     private(set) var status: HeadsetRead = .idle
     private let route: @MainActor () -> String?
-    private let query: @MainActor (String) async throws -> Mode
+    private let query: @MainActor (String) async throws -> PhoneModeSnapshot
     private var binding: String?
     @ObservationIgnored private var request: Task<Void, Never>?
     private var launchReadPending: Bool
@@ -45,7 +51,7 @@
     init(
       readOnLaunch: Bool = false,
       route: @escaping @MainActor () -> String?,
-      query: @escaping @MainActor (String) async throws -> Mode
+      query: @escaping @MainActor (String) async throws -> PhoneModeSnapshot
     ) {
       self.route = route
       self.query = query
@@ -83,8 +89,11 @@
         guard !Task.isCancelled else { return }
         let started = ContinuousClock.now
         let result: HeadsetRead
+        var reopened = false
         do {
-          result = .readOnly(try await query(binding))
+          let snapshot = try await query(binding)
+          result = .readOnly(snapshot.mode)
+          reopened = snapshot.reopened
         } catch ClipFailure.ambiguous {
           result = .failure("无法确认耳机，请只连接一副 Clip。")
         } catch ClipFailure.timeout {
@@ -102,7 +111,8 @@
           let milliseconds = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
           let prefix = "\(milliseconds) ms · "
           switch self.status {
-          case .readOnly(let mode): self.reportLaunch(prefix + mode.rawValue)
+          case .readOnly(let mode):
+            self.reportLaunch(prefix + (reopened ? "reopened · " : "first · ") + mode.rawValue)
           case .failure(let message): self.reportLaunch(prefix + message)
           default: self.reportLaunch("expired")
           }
@@ -138,8 +148,7 @@
     private var receivedBytes = false
     private var receivedAck = false
     private var receivedOther = false
-    private var retryAt: ContinuousClock.Instant?
-    private var retried = false
+    private(set) var submittedAt: ContinuousClock.Instant?
 
     init() {
       outbound = query.request.encoded
@@ -150,12 +159,12 @@
 
     var timeout: PhoneReadFailure {
       if query.reading != nil { return .finalAck }
-      if requestRemaining > 0 && replies == 0 { return retried ? .stream : .notSent }
+      if requestRemaining > 0 && replies == 0 { return .notSent }
       if replies > 0 { return .noReply(replies) }
       if receivedOther { return .otherFrames }
       if receivedAck { return .acknowledged }
       if receivedBytes { return .incomplete }
-      return retried ? .silentAfterRetry : .silence
+      return .silence
     }
 
     mutating func receive(_ bytes: ArraySlice<UInt8>) throws {
@@ -181,21 +190,6 @@
       }
     }
 
-    mutating func retrySilentQuery(
-      at now: ContinuousClock.Instant, send: ([UInt8]) -> Int
-    ) throws {
-      guard let retryAt, now >= retryAt, !retried, !receivedBytes, replies == 0,
-        outbound.isEmpty, requestRemaining == 0
-      else { return }
-      let initial = ClipQuery().request.encoded
-      let accepted = send(initial)
-      guard accepted >= 0 && accepted <= initial.count else { throw ClipFailure.disconnected }
-      guard accepted > 0 else { return }
-      retried = true
-      outbound = Array(initial.dropFirst(accepted))
-      requestRemaining = outbound.count
-    }
-
     mutating func flush(_ send: ([UInt8]) -> Int) throws {
       while !outbound.isEmpty {
         let count = send(outbound)
@@ -204,9 +198,7 @@
         outbound.removeFirst(count)
         requestRemaining = max(0, requestRemaining - count)
       }
-      if retryAt == nil && !receivedBytes {
-        retryAt = ContinuousClock.now.advanced(by: .seconds(2))
-      }
+      if submittedAt == nil { submittedAt = .now }
     }
   }
 #endif

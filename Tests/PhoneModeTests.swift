@@ -58,7 +58,7 @@
     streams.stream(output, handle: .hasSpaceAvailable)
     #expect(streams.timeout == (inputFirst ? .openingOutput : .openingInput))
     #expect(sent() == Data())
-    #expect(try streams.checkedResult(at: .now.advanced(by: .seconds(3))) == nil)
+    #expect(!streams.silent(at: .now.advanced(by: .seconds(3))))
     #expect(sent() == Data())
     streams.stream(second, handle: .openCompleted)
     streams.stream(output, handle: .hasSpaceAvailable)
@@ -97,7 +97,7 @@
     #expect(streams.deadlineFailure == .openingInput)
     streams.close()
     streams.stream(input, handle: .openCompleted)
-    #expect(try streams.checkedResult(at: .now.advanced(by: .seconds(3))) == nil)
+    #expect(!streams.silent(at: .now.advanced(by: .seconds(3))))
     #expect(streams.deadlineFailure == .openingInput)
   }
 
@@ -156,7 +156,8 @@
     for reason in [
       PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
       .opening, .openingInput, .openingOutput, .pendingInput,
-      .silence, .silentAfterRetry, .acknowledged, .incomplete, .otherFrames, .noReply(3),
+      .silence, .silentAfterReopen, .reopenFailed, .acknowledged, .incomplete, .otherFrames,
+      .noReply(3),
       .invalidReply(5), .changed,
     ] {
       let reader = PhoneModeReader(route: { "clip" }, query: { _ in throw reason })
@@ -166,77 +167,6 @@
       #expect(reader.status == .failure(reason.message))
       #expect(reader.status.confirmed == nil)
     }
-  }
-
-  @Test func phoneRepeatsOnlyTheFirstSilentQueryOnce() throws {
-    var exchange = PhoneModeExchange()
-    var sent: [[UInt8]] = []
-    let before = ContinuousClock.now
-    let send: ([UInt8]) -> Int = { bytes in
-      sent.append(bytes)
-      return bytes.count
-    }
-    try exchange.retrySilentQuery(at: before, send: send)
-    try exchange.flush(send)
-    try exchange.retrySilentQuery(at: before.advanced(by: .milliseconds(1999)), send: send)
-    #expect(sent == [ClipQuery().request.encoded])
-    let after = ContinuousClock.now.advanced(by: .seconds(2))
-    for _ in 0..<10 { try exchange.retrySilentQuery(at: after, send: send) }
-    #expect(sent == Array(repeating: ClipQuery().request.encoded, count: 2))
-    #expect(exchange.timeout == .silentAfterRetry)
-    #expect(exchange.mode == nil)
-    try exchange.receive(reply([1, 0, 3, 0, 0, 0]))
-    try exchange.flush(send)
-    #expect(exchange.replies == 1)
-    #expect(exchange.mode == nil)
-    try exchange.retrySilentQuery(at: after.advanced(by: .seconds(4)), send: send)
-    #expect(sent.count == 3)
-  }
-
-  @Test func phoneNeverRetriesAfterInputOrAnIncompleteSend() throws {
-    let inputs: [[UInt8]] = [
-      [0x3e], MDRFrame(table: 1, sequence: 1, payload: []).encoded,
-      MDRFrame(table: 14, sequence: 0, payload: [1]).encoded, Array(reply([1, 0, 3, 0, 0, 0])),
-    ]
-    for input in inputs {
-      var exchange = PhoneModeExchange()
-      try exchange.flush { $0.count }
-      try exchange.receive(input[...])
-      try exchange.flush { $0.count }
-      try exchange.retrySilentQuery(at: .now.advanced(by: .seconds(3))) { bytes in
-        Issue.record("Retried after receiving data")
-        return bytes.count
-      }
-    }
-    var partial = PhoneModeExchange()
-    try partial.flush { $0.count - 1 }
-    try partial.retrySilentQuery(at: .now.advanced(by: .seconds(3))) { bytes in
-      Issue.record("Retried an incomplete initial request")
-      return bytes.count
-    }
-    #expect(partial.timeout == .notSent)
-  }
-
-  @Test @MainActor func phoneRetryChecksBindingAndStreamLifetime() throws {
-    let input = InputStream(data: Data())
-    let output = OutputStream.toMemory()
-    var valid = true
-    let streams = PhoneModeStreams(
-      input: input, output: output,
-      validate: { if !valid { throw PhoneReadFailure.lostAccessory } }, wake: {})
-    streams.open()
-    streams.stream(input, handle: .openCompleted)
-    streams.stream(output, handle: .openCompleted)
-    streams.stream(output, handle: .hasSpaceAvailable)
-    let after = ContinuousClock.now.advanced(by: .seconds(3))
-    valid = false
-    #expect(throws: PhoneReadFailure.lostAccessory) { try streams.checkedResult(at: after) }
-    #expect(streams.timeout == .silence)
-    valid = true
-    #expect(try streams.checkedResult(at: after) == nil)
-    #expect(streams.timeout == .silentAfterRetry)
-    streams.close()
-    #expect(try streams.checkedResult(at: after) == nil)
   }
 
   @Test func phoneDistinguishesSilencePartialInputAcksAndUnrelatedMessages() throws {
@@ -263,7 +193,7 @@
         readOnLaunch: enabled, route: { "clip" },
         query: { _ in
           attempts += 1
-          return .voice
+          return PhoneModeSnapshot(mode: .voice, reopened: false)
         })
       for _ in 0..<3 {
         reader.refresh(active: true)
@@ -284,7 +214,7 @@
       readOnLaunch: true, route: { "clip" },
       query: { _ in
         Issue.record("Unexpected deferred query")
-        return .background
+        return PhoneModeSnapshot(mode: .background, reopened: false)
       })
     reader.readOnFirstActivation()
     reader.refresh(active: true)
@@ -352,7 +282,7 @@
       query: { _ in
         attempts += 1
         if attempts == 2 { throw ClipFailure.timeout }
-        return .background
+        return PhoneModeSnapshot(mode: .background, reopened: true)
       })
     reader.read()
     #expect(reader.status == .idle)
@@ -385,12 +315,12 @@
       var id = "original"
     }
     let route = Route()
-    var suspended: CheckedContinuation<Mode, Never>?
+    var suspended: CheckedContinuation<PhoneModeSnapshot, Never>?
     let reader = PhoneModeReader(
       route: { route.id },
       query: { identity in
         if identity == "original" { return await withCheckedContinuation { suspended = $0 } }
-        return .leakage
+        return PhoneModeSnapshot(mode: .leakage, reopened: false)
       })
     reader.refresh(active: true)
     reader.read()
@@ -401,7 +331,7 @@
     #expect(reader.status == .idle)
     reader.read()
     await reader.waitUntilIdle()
-    old.resume(returning: .standard)
+    old.resume(returning: PhoneModeSnapshot(mode: .standard, reopened: true))
     await Task.yield()
     #expect(reader.status == .readOnly(.leakage))
   }

@@ -52,4 +52,6 @@ After the user closed Sound Connect, one right-only launch of Debug 0.1 (6) with
 
 **Refuted as a sufficient fix for this trial.** Waiting for both open events prevents premature submission. It did not restore readback here. The result cannot distinguish failure to deliver a request from a missing device response or an iOS delivery problem. [Sony's 2.0.3 notes](https://service.sony.com.cn/download/firm/00003214.html) give no specific fix for this failure.
 
-The next useful control is a naturally successful Sound Connect session showing a listening mode, followed by a manual Sonique read on the same audio connection after closing the other app. Keep the order and wearing condition explicit. If only Sony succeeds, prioritize client differences. If both succeed, investigate what changed between working and silent sessions. If Sony remains unavailable, defer the comparison. Avoid cycling Bluetooth, forcing reconnections or collecting private traffic.
+Under the [Q-003 clarification](../decisions.md), proceed with independent recovery checks. The following comparison is optional and can be deferred indefinitely.
+
+If a naturally successful Sound Connect session is available, compare a manual Sonique read on the same audio connection after closing the other app. Keep the order and wearing condition explicit. If only Sony succeeds, prioritize client differences. If both succeed, investigate what changed between working and silent sessions. Avoid cycling Bluetooth, forcing reconnections or collecting private traffic.

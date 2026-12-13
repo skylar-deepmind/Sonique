@@ -5,8 +5,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 ## Next Steps
 
 - **Current stage** — Mac supports four Clip modes. The iPhone probe once read Standard with only the right earbud. Installed build 6 confirmed both streams opened but read no data. Sound Connect also failed to connect in a separate observation. The iPhone tiles remain previews.
-- **Confirmed next action** — Leave build 6 installed. No further physical trials authorized. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) remains open for reliable iPhone readback.
-- **Recommendations** — When Sound Connect next shows the current mode, compare a manual Sonique read on the same right-only audio connection after closing Sound Connect. This can distinguish a client-specific failure from intermittent availability. Avoid repeating silent launches without a working control.
+- **Confirmed next action** — Continue [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) independently of Sound Connect. Await authorization for one right-only read in signed build 7.
+- **Recommendations** — Distinguish first-session success from recovery in a fresh Sonique session. Require a complete read before switching or measuring foreground reliability.
 - **Blockers and decisions needed** — Multipoint interference is unproven. Further installations and physical trials require approval. No setting changes or deliberate disconnections. Review manufacturer access before distribution.
 - **Resume here** — Follow [EXP-004](prototypes/2026-12-13-T-006-stream-readiness.md) and [A9](project-prompt.md#acceptance-criteria). Check the [reader](../Sources/PhoneModeReader.swift) and [accessory session](../Sources/PhoneModeChannel.swift) against [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — The integrated reader still needs a verified right-only mode read.
+- Status **In progress** — Verify independent right-only session recovery on hardware.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -94,6 +94,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - 2026-12-13 · [EXP-004](prototypes/2026-12-13-T-006-stream-readiness.md) reviewed public Sony and Apple guidance, independent open-source implementations and a Clip initialization report. Six simulated schedules exposed premature sends in build 5. Debug 0.1 (6) now waits for both open events, distinguishes pending input from silence and reports elapsed time on opt-in launch.
 - The user reported Sound Connect failed to connect. After it was closed, the authorized right-only launch on build 6 matched one route and opened one session. Both streams opened and accepted output included one retry. Zero bytes read, zero verified modes at 10,070 ms. Verified installation from build 5 and retention of build 6. No settings changed.
 - `./scripts/check` passed on macOS with 44 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped. Reproduced the regression before the fix and passed both event orders afterward. Verified the signed reader excludes mode change transactions and the Release simulator build excludes the accessory framework and protocol.
+- 2026-12-13 · [Q-003](decisions.md) removes the dependency on a successful Sound Connect comparison. The successful standalone reader and the integrated app use the same read-only protocol implementation. Debug 0.1 (7) replaces same-session repetition with at most one fresh app session after silence. The Bluetooth connection, audio route, query format and overall deadline stay unchanged. See [ADR-001](decisions/2026-12-13-T-001-routing.md).
+- `./scripts/check` passed on macOS with 48 routine tests, lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. In-memory streams exercised a silent first session followed by all seven verified replies in the second. Tests covered disposal, cancellation, incomplete submission, pending data, identity changes, failed reopening and the two-session limit. Verified signed build 7 excludes change transactions and Release on Simulator excludes the accessory declaration and framework.
 
 ## T-007 Simplify the project guide
 
