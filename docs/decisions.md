@@ -39,3 +39,7 @@
 
 - Q-003 · Prioritize real iPhone mode switching, then background effects, runtime analysis, mixing and finally design refinements. [ACT-007](design/2026-12-13-T-001-clip.md) supersedes the preview constraint for local iPhone Debug builds. [ADR-001](decisions/2026-12-13-T-001-routing.md) limits writes to a verified Clip on 2.0.3 following a tap. Device trials need user participation. Release remains unchanged.
 - [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.
+
+## T-010 · 2026-12-13
+
+- D-005 · Keep Sonique during development. When the planned features are ready and preparation for the first public app release begins, remind the owner to check for name conflicts and decide whether to keep Sonique. If the owner chooses a new name, coordinate the app, project, documentation and GitHub repository changes. Review the bundle ID separately. No rename is authorized yet.

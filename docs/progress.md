@@ -11,6 +11,12 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - **Resume here** — See [A6, A9 and A10](project-prompt.md#acceptance-criteria), [ACT-007](design/2026-12-13-T-001-clip.md), [ADR-001](decisions/2026-12-13-T-001-routing.md), [reader](../Sources/PhoneModeReader.swift) and [session](../Sources/PhoneModeChannel.swift).
 - **Verification** — A1–A5 complete. Mac verified all four modes on 2.0.3. iPhone build 12 verified changes to Voice Boost and Background Music and matching manual refreshes. Remaining A6 targets, interruption handling on hardware and A9 switching are unverified.
 
+## T-010 Record the release naming reminder
+
+- Status **Completed**
+- 2026-12-13 · Recorded [D-005](decisions.md#t-010--2026-12-13) and added a reminder to the [release workflow](task-workflow.md#verification-and-delivery). Sonique remains the development name.
+- `./scripts/check` passed on macOS with Swift lint and tests, both Debug builds and staged documentation checks. Optional hardware tests stayed disabled.
+
 ## T-002 Prepare the public repository
 
 - Status **Completed**

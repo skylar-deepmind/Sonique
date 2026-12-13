@@ -35,6 +35,7 @@ Write project documentation and updates in English, including task entries, veri
 
 ## Verification and delivery
 
+- When planning the first public app release, remind the owner to review the name under [D-005](decisions.md#t-010--2026-12-13) before preparing store listings or uploading a build.
 - Before changing behavior or a deliverable, select the affected acceptance scenarios and related paths that share inputs, state, or dependencies. Run the focused checks after the change. Before handing the result to the user for trial, merging a change, or releasing a deliverable, run the project's core regression checks or repeatable acceptance checks. Match the checks to the change and its risk. For documentation-only changes, verify the affected content and references.
 - For a reproducible defect, keep a repeatable check that would catch it again. Prefer an automated assertion when the outcome can be checked reliably. Where practical, show the same check failing before the fix and passing after it.
 - Record the revision or artifact version, verification environment and method, outcomes, and evidence links when available. Name any failed, skipped, or unrun required checks and their reasons. Keep required verification pending until there is evidence it passed.
