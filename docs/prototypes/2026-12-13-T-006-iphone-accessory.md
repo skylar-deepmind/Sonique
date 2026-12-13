@@ -105,6 +105,22 @@ The user saw **Stopped** after returning. The tested probe replaced the status o
 
 The isolated follow-up build reports interruption of an active attempt separately, preserves a completed timeout and clears stale mode text on loss of activity. Verified four interruption paths, timeout retention and mode clearing in iOS 18.6 Simulator. This change was not installed on the phone.
 
-### Next investigation
+### Notification timing and a single-host comparison
 
-Investigate why no accessory was visible to this app despite a valid Clip route. Review accessory connection notifications and launch timing before changing the mode query. For any separately approved foreground comparison, capture the terminal event independently of console lifetime and distinguish interruption from timeout.
+The next build subscribed to [connection events](https://developer.apple.com/documentation/foundation/nsnotification/name-swift.struct/eaaccessorydidconnect) and disconnects alongside periodic enumeration. Notifications only trigger a fresh check: an event may precede authentication. Each attempt used a 10-second budget. An optional protected temporary summary kept only categories, counts and relative timings. The host checked a fresh summary for each launch independently of the console.
+
+| Attempt | Observations | Result |
+| --- | --- | --- |
+| Enumerate before subscribing | 49 empty samples | No session. Deadline observed at 10.045 s. |
+| Subscribe before enumerating, same installation | 48 empty samples | No session. Deadline observed at 10.179 s. |
+| After the user disconnected Clip on Mac | Eligible at the first sample | Seven valid replies. Standard at 1.219 s. |
+| First right-only comparison without Mac | No current Clip output on launch | Stopped before discovery. The user reported losing the phone connection while returning an earbud to the case. Not a test of control with working audio. |
+| Right only, working iPhone audio, Mac still disconnected | Eligible at the first sample | Seven valid replies. Standard at 1.208 s. No initial route wait needed. |
+
+The user authorized the first pair, the single-host check and each right-only attempt separately. The signed Sonique 0.1 build was restored and verified after each installation. No headphone settings were changed. No accessory connection or disconnection notification arrived during the observation windows. An already visible accessory did not require an event to start a read.
+
+Mac listed Clip as current output immediately after the first pair. It did not list a Clip output before or after the subsequent three checks. [Sony documents multipoint audio](https://helpguide.sony.net/mdr/2999/v1/en/contents/F034_Connecting_the_headset_to_2_devices_simultaneously.html), not exclusive control. The [Mac reader](../../Sources/MacClipReader.swift) closes its channel after each exchange. These sequential observations cannot distinguish device competition from timing or reconnection effects. Do not disconnect another device automatically or claim a fix for Sound Connect.
+
+The final build waited for an initial Clip route within the same deadline and still aborted on subsequent route loss. Simulator checks covered late arrival, cancellation, ambiguous identity, notification ordering, stale callbacks, interrupted reads and terminal results without the console. Eleven simulated host paths checked restoration and limits. No experimental code entered the project.
+
+**Supported for a right-only read with working iPhone audio.** This does not establish switching, repeated reliability, simultaneous control, or distribution eligibility. Develop a separate on-demand, read-only client for local builds. Keep release builds unchanged pending [manufacturer access review](https://developer.apple.com/documentation/externalaccessory).
