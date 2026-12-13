@@ -6,8 +6,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 - **Current stage** — LinkBuds Clip works on Mac for all four modes. iPhone reads battery and firmware. Its mode tiles are previews.
 - **Confirmed next action** — [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service): pursue read-only iPhone mode verification with Clip already connected, especially with only the right earbud in use.
-- **Recommendations** — Check External Accessory first. Compare launches and foreground returns with the audio route unchanged. Reconnection testing is a separate safety check, not a measure of app recognition.
-- **Blockers and decisions needed** — The expected BLE service was absent in [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md). Confirm temporary app installation before testing on the phone. No setting changes or deliberate disconnections.
+- **Recommendations** — Check the additional official Clip model number in the isolated probe. Once a complete mode read works, compare launches and foreground returns with the audio route unchanged.
+- **Blockers and decisions needed** — The candidate accessory protocol was visible but identity was not confirmed. The first installation approval has been used. A second test requires approval and confirmation of the wearing condition. No setting changes or deliberate disconnections.
 - **Resume here** — Follow [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) and [A9](project-prompt.md#acceptance-criteria). Keep the [mode query](../Sources/ClipProtocol.swift) independent of [iPhone details](../Sources/PhoneReader.swift) per [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
 
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Await approval to temporarily install the read-only probe and restore the development app.
+- Status **In progress** — Await approval for a second read-only trial with the additional official model number.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -58,6 +58,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - `./scripts/check` covers 23 routine tests, Swift lint, both debug builds and staged documentation. Three live hardware tests are opt-in. See T-005 for the separate read-only run. No physical disconnect or mode write attempted this round.
 - 2026-12-13 · Reopened under [Q-003](decisions.md) for app recognition during working audio, especially right-only use. Shared MDR decoding and GET requests with iOS. The app still uses BLE for details only. Prepared [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) outside Git. No physical trial yet.
 - `./scripts/check` passed on macOS: 24 routine tests, 3 opt-in tests skipped, lint, both debug builds and staged documentation checks. Verified the exact GET and ACK sequence. On iOS 18.6 Simulator, all four synthetic mode snapshots decoded and the probe stopped without a Clip route. A6 and A9 remain open.
+- 2026-12-13 · [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) on a physical iPhone with the query from 201816a: one launch, one Clip route match, one protocol candidate, no identity match, zero sessions and zero mode reads. No command sent. Restored and verified Sonique 0.1. The revised probe passed 11 synthetic checks and signed compilation outside Git.
+- After restoration, `./scripts/check` passed on macOS with 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped. No right-only comparison or iPhone switching verified.
 
 ## T-007 Simplify the project guide
 

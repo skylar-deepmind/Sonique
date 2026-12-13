@@ -3,7 +3,7 @@ id: EXP-003
 task: T-006
 title: "Read Clip mode through an iPhone accessory session"
 type: experiment
-status: proposed
+status: inconclusive
 created: "2026-12-13"
 updated: "2026-12-13"
 owner: "Sonique"
@@ -29,4 +29,14 @@ Can an ordinarily signed iPhone build obtain a complete [Clip reading](../decisi
 
 ## Findings and evidence
 
-Not measured on hardware. The isolated probe built for iPhone without signing and stopped without a session when no Clip was routed in iOS 18.6 Simulator. The device build contained the read-only query and no Mac change transaction. The private workspace is retained outside Git for the pending trial. No phone installation or physical changes were made.
+The isolated probe stopped without a session when no Clip was routed in iOS 18.6 Simulator. The signed device build contained the read-only query and no Mac change transaction.
+
+### First authorized launch
+
+Inconclusive for mode reads. In one physical iPhone launch, the probe recognized Clip audio after 28 ms. It found exactly one connected accessory advertising the candidate protocol, but neither its name nor its model number matched LinkBuds Clip or WF-LC900. The probe stopped at 50 ms, before opening a session or sending a query. The later console timeout was not a headset timeout. The wearing condition was not independently established.
+
+The original signed Sonique 0.1 build was reinstalled and verified in the phone's app inventory. No settings, audio route or pairing changes were requested. Protocol visibility alone does not identify the accessory or prove that the app can open the session.
+
+### Follow-up
+
+[Sony's Clip guide](https://helpguide.sony.net/mdr/2999/v1/en/index.html) also lists model YY2999. The first probe did not test that alias or retain raw device fields. A revised isolated build checks the exact alias, rejects partial matches and reports only match categories. Eleven synthetic checks passed. This is a hypothesis, not an observed model value. The external workspace is retained for an independently authorized follow-up. Keep iPhone mode tiles in preview.
