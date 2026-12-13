@@ -5,9 +5,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 ## Next Steps
 
 - **Current stage** — Mac supports four Clip modes. An earlier iPhone probe read Standard once. The diagnostic build detected Clip audio but found no eligible accessory with the right earbud, left earbud or both. The restored app reads battery and firmware and previews modes.
-- **Confirmed next action** — None pending. The authorized two-ear control is complete.
-- **Recommendations** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), distinguish accessory presence from protocol visibility before another trial. Compare launches and foreground returns without reinstalling between checks rather than repeating the wearing comparison.
-- **Blockers and decisions needed** — Discovery failed before any mode query in all three diagnostic launches. The cause is unknown. Further installations and trials require approval. No setting changes or deliberate disconnections.
+- **Confirmed next action** — None pending. The revised discovery probe passed local checks. It has not been installed on the phone.
+- **Recommendations** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), compare one launch and one foreground return in one installation. Keep the Clip audio route and wearing condition unchanged. Compare app-visible accessories, Clip identity and protocol availability before investigating mode replies.
+- **Blockers and decisions needed** — The previous timeouts cannot distinguish missing accessories from missing protocols. The comparison requires approval for temporary installation, two bounded read-only attempts and restoration. No setting changes or deliberate disconnections.
 - **Resume here** — Follow [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) and [A9](project-prompt.md#acceptance-criteria). Keep the [mode query](../Sources/ClipProtocol.swift) independent of [iPhone details](../Sources/PhoneReader.swift) per [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
 
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Accessory discovery remains unresolved across wearing conditions. Further physical trials require approval.
+- Status **In progress** — The revised discovery probe awaits authorization for a launch and foreground comparison.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -68,6 +68,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Verified the signed read-only build and 11 synthetic identity checks. `./scripts/check` passed on macOS with 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped.
 - 2026-12-13 · [Two-ear diagnostic control](prototypes/2026-12-13-T-006-iphone-accessory.md) on iPhone: Clip audio at 14 ms, discovery timeout at 10.05 seconds, no session or query. The signed protocol declaration matched the filter. Restored and verified Sonique 0.1. Single-ear use alone cannot explain the failures.
 - Verified the unchanged probe and 11 synthetic identity cases. `./scripts/check` passed on macOS with 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped.
+- 2026-12-13 · Revised the isolated [EXP-003 probe](prototypes/2026-12-13-T-006-iphone-accessory.md) to separate accessory presence, identity and protocol availability. Added an opt-in foreground comparison. Verified 11 identity cases, 20 discovery cases, 343 combinations, delayed readiness, interruption and retry limits. iOS 18.6 Simulator decoded four synthetic modes and stopped on a missing route. No physical trial or production app change.
+- Verified the signed probe excluded mode changes. `./scripts/check` passed on macOS: 24 routine tests, both debug builds, lint and staged documentation checks. Three optional Mac hardware tests were skipped. A9 remains open.
 
 ## T-007 Simplify the project guide
 

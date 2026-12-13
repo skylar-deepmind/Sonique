@@ -11,4 +11,4 @@
 - [Architecture](decisions/2026-12-13-T-001-routing.md) guides device work, platform boundaries and hardware risks.
 - [Read-only Clip experiment](prototypes/2026-12-13-T-003-clip-readback.md) records the evidence for the native Mac reader.
 - [iPhone service discovery](prototypes/2026-12-13-T-006-iphone-services.md) separates verified information reads from the open mode transport question.
-- [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) distinguishes the initial mode read from discovery timeouts with either earbud alone and both together.
+- [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) records the hardware trials and how the revised probe separates accessory visibility from protocol availability.

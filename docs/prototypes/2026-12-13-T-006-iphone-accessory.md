@@ -74,8 +74,22 @@ The user confirmed both earbuds were in use. The same signed diagnostic build us
 
 All three launches of this build detected Clip audio and stopped at the same discovery step. This two-ear control did not reproduce the earlier successful read. Wearing one earbud is not necessary for this failure. The observations do not establish a left/right difference, a build regression or the cause of Sound Connect failures.
 
+### Revised discovery diagnostics · Local verification only
+
+The previous filter combined connection and protocol availability. Its stream diagnostics ran too late to explain the discovery timeouts. The revised, isolated build checks a fresh [app-visible accessory list](https://developer.apple.com/documentation/externalaccessory/eaaccessorymanager/connectedaccessories) on each sample and records category changes and elapsed time. No names, identifiers, packets or protocol lists are logged.
+
+| Observation | Interpretation and next check |
+| --- | --- |
+| Nothing listed or no connected entry | Investigate app visibility and timing. This does not imply that Bluetooth audio is disconnected. |
+| Connected entries but no verified Clip | Do not attribute another accessory's protocols to Clip. Stop if an unverified device offers the required protocol. |
+| Clip visible with an empty protocol list | Allow the existing discovery window for readiness. [Apple notes](https://developer.apple.com/documentation/externalaccessory/eaaccessory/protocolstrings) that authentication may be pending. This is not evidence of its cause. |
+| Clip visible with other protocols only | The required protocol is not currently visible. Do not substitute a different one. |
+| One verified Clip offering the required protocol | Open the read-only session and continue the existing stream checks. Stop on competing Clip identities or protocol candidates. |
+
+The default remains one foreground attempt with a 10-second deadline. A separately authorized comparison can opt into one more attempt after a completed read or a discovery timeout. It requires a real background transition and return within 60 seconds on the same audio route. An interruption, route change, ambiguous target or session error does not trigger a retry. The comparison key stays in memory only. Each attempt starts with a fresh query and no previous mode.
+
+Verified locally on macOS and iOS 18.6 Simulator: 20 discovery cases, 343 three-entry combinations, delayed protocol availability and loss, and the comparison limits. All four synthetic mode snapshots decoded. With no Clip route the simulator app stopped without a session. Verified the signed device build contains the new discovery checks and no mode change transaction. The private workspace remains outside Git. No physical installation or trial of this revision yet.
+
 ### Next investigation
 
-The protocol declared in the signed probe matches the discovery filter. The filter combines connection and protocol availability, so the timeout cannot distinguish an absent accessory from one not offering the expected protocol. The stream diagnostics run too late to explain this failure.
-
-Retain the probe outside Git. Before repeating physical trials, distinguish these discovery outcomes using only categorical observations, without logging accessory names, identifiers or protocol lists. With separate approval, compare launches and foreground returns in one installation with a stable Clip audio route. Keep identity checks and the read-only boundary unchanged.
+With separate approval, compare one launch and one foreground return in a single installation under the same wearing condition. Record the observed categories separately. Restore the development app after the comparison. Do not infer the causes of the earlier timeouts from synthetic results.
