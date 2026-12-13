@@ -74,7 +74,7 @@ The user confirmed both earbuds were in use. The same signed diagnostic build us
 
 All three launches of this build detected Clip audio and stopped at the same discovery step. This two-ear control did not reproduce the earlier successful read. Wearing one earbud is not necessary for this failure. The observations do not establish a left/right difference, a build regression or the cause of Sound Connect failures.
 
-### Revised discovery diagnostics · Local verification only
+### Revised discovery diagnostics · Local verification
 
 The previous filter combined connection and protocol availability. Its stream diagnostics ran too late to explain the discovery timeouts. The revised, isolated build checks a fresh [app-visible accessory list](https://developer.apple.com/documentation/externalaccessory/eaaccessorymanager/connectedaccessories) on each sample and records category changes and elapsed time. No names, identifiers, packets or protocol lists are logged.
 
@@ -88,8 +88,23 @@ The previous filter combined connection and protocol availability. Its stream di
 
 The default remains one foreground attempt with a 10-second deadline. A separately authorized comparison can opt into one more attempt after a completed read or a discovery timeout. It requires a real background transition and return within 60 seconds on the same audio route. An interruption, route change, ambiguous target or session error does not trigger a retry. The comparison key stays in memory only. Each attempt starts with a fresh query and no previous mode.
 
-Verified locally on macOS and iOS 18.6 Simulator: 20 discovery cases, 343 three-entry combinations, delayed protocol availability and loss, and the comparison limits. All four synthetic mode snapshots decoded. With no Clip route the simulator app stopped without a session. Verified the signed device build contains the new discovery checks and no mode change transaction. The private workspace remains outside Git. No physical installation or trial of this revision yet.
+Verified locally on macOS and iOS 18.6 Simulator: 20 discovery cases, 343 three-entry combinations, delayed protocol availability and loss, and the comparison limits. All four synthetic mode snapshots decoded. With no Clip route the simulator app stopped without a session. Verified the signed device build contains the new discovery checks and no mode change transaction. The private workspace remains outside Git.
+
+### Seventh authorized launch and one foreground return · Both earbuds
+
+The user confirmed two-ear use. One installation covered both attempts. The probe recognized the same Clip audio route on launch and after a background transition.
+
+| Trigger | App-visible accessories | Outcome |
+| --- | --- | --- |
+| Launch | Empty at the first sample and every subsequent check | Discovery timed out at 10.05 seconds. No session or mode query. |
+| Foreground return | Empty at the first sample | No terminal result captured before console observation ended. No confirmed mode. |
+
+The launch result was an empty accessory list, not a visible Clip with an empty protocol list. It says nothing about other apps' access or the cause of past failures. No setting, pairing or route changes were requested. The original signed Sonique 0.1 installation was restored and verified.
+
+The user saw **Stopped** after returning. The tested probe replaced the status on loss of activity, even after completion. This cannot distinguish an interrupted attempt from an overwritten result. Do not count the return as another timeout or a recovery.
+
+The isolated follow-up build reports interruption of an active attempt separately, preserves a completed timeout and clears stale mode text on loss of activity. Verified four interruption paths, timeout retention and mode clearing in iOS 18.6 Simulator. This change was not installed on the phone.
 
 ### Next investigation
 
-With separate approval, compare one launch and one foreground return in a single installation under the same wearing condition. Record the observed categories separately. Restore the development app after the comparison. Do not infer the causes of the earlier timeouts from synthetic results.
+Investigate why no accessory was visible to this app despite a valid Clip route. Review accessory connection notifications and launch timing before changing the mode query. For any separately approved foreground comparison, capture the terminal event independently of console lifetime and distinguish interruption from timeout.
