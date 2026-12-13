@@ -4,6 +4,7 @@ struct Output: Sendable {
   let name: String
   let bluetooth: Bool
   let current: Bool
+  var routeID: UInt32? = nil
 
   var matchesClip: Bool {
     guard bluetooth else { return false }
@@ -58,7 +59,7 @@ enum Mode: String, CaseIterable, Sendable {
 }
 
 enum HeadsetRead: Equatable {
-  case idle, loading
+  case idle, loading, retrying
   case result(Mode)
   case switching(Mode)
   case readOnly(Mode)
@@ -66,7 +67,7 @@ enum HeadsetRead: Equatable {
 
   var pending: Bool {
     if case .switching = self { return true }
-    return self == .loading
+    return self == .loading || self == .retrying
   }
 
   var confirmed: Mode? {
@@ -85,6 +86,7 @@ enum HeadsetRead: Equatable {
     switch self {
     case .idle: "读取耳机音效"
     case .loading: "正在读取…"
+    case .retrying: "正在重新连接…"
     case .result(let mode), .readOnly(let mode): "上次读取 · " + mode.rawValue
     case .switching(let mode): "正在切换至" + mode.rawValue + "…"
     case .failure: "重新读取"
@@ -94,17 +96,22 @@ enum HeadsetRead: Equatable {
 
 struct ClipState {
   var headset: HeadsetRead = .idle
+  private(set) var routeIDs: Set<UInt32> = []
   private(set) var detection: Detection = .checking
   private(set) var preview: Mode?
 
   mutating func refresh(using read: () throws -> [Output]) {
     let previous = detection
+    let previousIDs = routeIDs
     do {
-      detection = Detection(outputs: try read())
+      let outputs = try read()
+      detection = Detection(outputs: outputs)
+      routeIDs = Set(outputs.filter(\.matchesClip).compactMap(\.routeID))
     } catch {
+      routeIDs = []
       detection = .failed
     }
-    if detection != previous { headset = .idle }
+    if detection != previous || routeIDs != previousIDs { headset = .idle }
   }
 
   mutating func selectPreview(_ mode: Mode) {

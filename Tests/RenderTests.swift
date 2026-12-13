@@ -12,14 +12,22 @@
       var state = ClipState()
       state.refresh { [Output(name: "LinkBuds Clip", bluetooth: true, current: true)] }
       state.headset = .result(.voice)
-      let view = Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {})
-        .frame(width: 390)
+      let content =
+        layout == .menu
+        ? AnyView(
+          QuickPanel(
+            state: state, refresh: {}, read: {}, select: { _ in }, showWindow: {}, quit: {}))
+        : AnyView(Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {}))
+      let width = layout == .menu ? 344 : 390
+      let view =
+        content
+        .frame(width: CGFloat(width))
         .background(Panel.backdrop)
         .environment(\.colorScheme, .light)
       let renderer = ImageRenderer(content: view)
       renderer.scale = 2
       let image = try #require(renderer.cgImage)
-      #expect(image.width == 780)
+      #expect(image.width == width * 2)
       #expect(image.height > 450)
       let data = try #require(
         NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))

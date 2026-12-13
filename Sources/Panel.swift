@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum PanelLayout: CaseIterable {
-  case grid, list, compact
+  case grid, list, compact, menu
 }
 
 private let ink = Color(red: 0.12, green: 0.11, blue: 0.21)
@@ -25,33 +25,50 @@ struct Panel: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 9) {
-        Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(violet)
-          .accessibilityHidden(true)
-        Text("Sonique").font(.system(.title2, design: .rounded, weight: .bold))
-        Spacer()
-        Button {
-          refresh()
-          refreshed = true
-        } label: {
-          Image(systemName: refreshed ? "checkmark" : "arrow.clockwise")
-            .font(.body.bold()).foregroundStyle(violet)
-            .frame(width: 44, height: 44).background(.white.opacity(0.85), in: Circle())
+      if layout != .menu {
+        HStack(spacing: 9) {
+          Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(violet)
+            .accessibilityHidden(true)
+          Text("Sonique").font(.system(.title2, design: .rounded, weight: .bold))
+          Spacer()
+          Button {
+            refresh()
+            refreshed = true
+          } label: {
+            Image(systemName: refreshed ? "checkmark" : "arrow.clockwise")
+              .font(.body.bold()).foregroundStyle(violet)
+              .frame(width: 44, height: 44).background(.white.opacity(0.85), in: Circle())
+          }
+          .accessibilityLabel(refreshed ? "已刷新音频输出" : "刷新音频输出")
+          .task(id: refreshed) {
+            guard refreshed else { return }
+            try? await Task.sleep(for: .seconds(1))
+            refreshed = false
+          }
         }
-        .accessibilityLabel(refreshed ? "已刷新音频输出" : "刷新音频输出")
-        .task(id: refreshed) {
-          guard refreshed else { return }
-          try? await Task.sleep(for: .seconds(1))
-          refreshed = false
-        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       }
-      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       if layout == .grid {
         ClipArt().padding(.top, 12).padding(.bottom, 8)
       }
       VStack(alignment: layout == .grid ? .center : .leading, spacing: 9) {
-        Text("LinkBuds Clip").font(.system(.largeTitle, design: .rounded, weight: .bold))
-          .accessibilityAddTraits(.isHeader)
+        if layout == .menu {
+          HStack {
+            Text("LinkBuds Clip").font(.system(.title, design: .rounded, weight: .bold))
+              .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button {
+              refresh()
+              if state.detection == .current || state.detection == .available { readMode?() }
+            } label: {
+              Image(systemName: "arrow.clockwise").font(.body.bold()).foregroundStyle(violet)
+                .frame(width: 34, height: 34).background(.white.opacity(0.85), in: Circle())
+            }.accessibilityLabel("刷新音频输出和音效").disabled(state.headset.pending)
+          }
+        } else {
+          Text("LinkBuds Clip").font(.system(.largeTitle, design: .rounded, weight: .bold))
+            .accessibilityAddTraits(.isHeader)
+        }
         HStack(spacing: 7) {
           Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
           Text(state.detection.title).font(.body.weight(.medium))
@@ -62,43 +79,58 @@ struct Panel: View {
       }
       .multilineTextAlignment(layout == .grid ? .center : .leading)
       .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
-      .padding(.top, layout == .grid ? 0 : 24)
+      .padding(.top, layout == .grid || layout == .menu ? 0 : 24)
       if let readMode, state.detection == .current || state.detection == .available {
-        Button(action: readMode) {
+        if layout == .menu && (state.headset.pending || state.headset.confirmed != nil) {
           HStack(spacing: 7) {
-            Image(systemName: state.headset == .idle ? "earbuds" : "arrow.clockwise")
-              .accessibilityHidden(true)
-            Text(state.headset.title)
+            if state.headset.pending { ProgressView().controlSize(.small) }
+            Text(state.headset.title).font(.subheadline.weight(.medium)).foregroundStyle(violet)
+            Spacer()
+          }.padding(.top, 8)
+        } else {
+          Button(action: readMode) {
+            HStack(spacing: 7) {
+              Image(systemName: state.headset == .idle ? "earbuds" : "arrow.clockwise")
+                .accessibilityHidden(true)
+              Text(state.headset.title)
+            }
+            .font(.body.weight(.medium))
+            .foregroundStyle(violet)
+            .padding(.horizontal, 16).frame(minHeight: 38)
+            .background(.white.opacity(0.9), in: Capsule())
           }
-          .font(.body.weight(.medium))
-          .foregroundStyle(violet)
-          .padding(.horizontal, 16).frame(minHeight: 38)
-          .background(.white.opacity(0.9), in: Capsule())
+          .disabled(state.headset.pending)
+          .accessibilityHint("从耳机重新读取音效")
+          .padding(.top, 12)
         }
-        .disabled(state.headset.pending)
-        .accessibilityHint("从耳机重新读取音效")
-        .padding(.top, 12)
         if case .failure(let message) = state.headset {
           Text(message).font(.subheadline).foregroundStyle(muted)
             .multilineTextAlignment(.center).padding(.top, 6)
         }
       }
-      ViewThatFits(in: .horizontal) {
-        HStack {
-          previewTitle.fixedSize()
-          Spacer(minLength: 10)
-          previewNotice.fixedSize()
+      if layout != .menu {
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            previewTitle.fixedSize()
+            Spacer(minLength: 10)
+            previewNotice.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 5) {
+            previewTitle
+            previewNotice
+          }
         }
-        VStack(alignment: .leading, spacing: 5) {
-          previewTitle
-          previewNotice
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, layout == .compact || readMode != nil ? 24 : 38).padding(.bottom, 14)
+      } else {
+        if case .readOnly = state.headset {
+          Text(modeHint).font(.footnote).foregroundStyle(muted)
         }
+        Color.clear.frame(height: 16)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.top, layout == .compact || readMode != nil ? 24 : 38).padding(.bottom, 14)
       VStack(spacing: 12) {
         switch layout {
-        case .grid:
+        case .grid, .menu:
           HStack(spacing: 12) {
             tile(.standard)
             tile(.background)
@@ -116,8 +148,8 @@ struct Panel: View {
         }
       }
     }
-    .padding(.horizontal, layout == .compact ? 16 : 24)
-    .padding(.top, 16).padding(.bottom, 26)
+    .padding(.horizontal, layout == .compact || layout == .menu ? 16 : 24)
+    .padding(.top, 16).padding(.bottom, layout == .menu ? 12 : 26)
     .foregroundStyle(ink).buttonStyle(Press())
   }
 
@@ -161,7 +193,9 @@ struct Panel: View {
   private func tile(_ mode: Mode) -> some View {
     let selected = (readMode == nil ? state.preview : state.headset.confirmed) == mode
     let layoutAxis =
-      layout == .list ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 14))
+      layout == .list
+      ? AnyLayout(HStackLayout(spacing: 16))
+      : AnyLayout(VStackLayout(spacing: layout == .menu ? 7 : 14))
     return Button {
       withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { select(mode) }
     } label: {
@@ -177,7 +211,7 @@ struct Panel: View {
           }
         }
       }
-      .padding(.vertical, layout == .grid ? 26 : 18)
+      .padding(.vertical, layout == .grid ? 26 : layout == .menu ? 13 : 18)
       .padding(.horizontal, layout == .list ? 20 : 2)
       .frame(maxWidth: .infinity)
       .background(selected ? violet : Color.white, in: RoundedRectangle(cornerRadius: 21))
@@ -217,3 +251,32 @@ private struct ModeWave: View {
     }
   }
 }
+
+#if os(macOS)
+  struct QuickPanel: View {
+    let state: ClipState
+    let refresh: () -> Void
+    let read: () -> Void
+    let select: (Mode) -> Void
+    let showWindow: () -> Void
+    let quit: () -> Void
+
+    var body: some View {
+      VStack(spacing: 0) {
+        Panel(state: state, layout: .menu, refresh: refresh, select: select, readMode: read)
+        HStack {
+          Button(action: showWindow) {
+            Label("打开 Sonique", systemImage: "macwindow").foregroundStyle(violet)
+              .frame(minHeight: 32).padding(.horizontal, 4)
+          }
+          Spacer()
+          Button(action: quit) {
+            Label("退出", systemImage: "power").foregroundStyle(muted)
+              .frame(minHeight: 32).padding(.horizontal, 4)
+          }.disabled(state.headset.pending)
+        }.padding(.horizontal, 16).padding(.bottom, 10)
+          .buttonStyle(Press()).font(.body.weight(.medium))
+      }
+    }
+  }
+#endif

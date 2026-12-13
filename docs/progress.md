@@ -34,3 +34,16 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Built the transaction state machine and connected Mac tiles to it. Added tests for stale acknowledgements, firmware gating, background distance, confirmation, unsupported modes, contradictory results and inactive controls. The current [architecture](decisions/2026-12-13-T-001-routing.md) and [interaction](design/2026-12-13-T-001-clip.md) supersede the Mac preview.
 - The first rapid sequence timed out after two confirmed changes. An independent read found Standard. Added serialized channel access and an 850 ms interval after closing. The next opt-in physical run passed in 9.5 s, exercising all four modes and independently verifying the restored starting mode and distance. The precise cause of the first timeout is unproven.
 - `./scripts/check` passed Swift lint, 16 routine tests and both builds. Two hardware tests are excluded by default and were exercised separately. The sandboxed Mac app read Standard, showed a pending state and confirmed Standard on re-selection. Actual changes were verified through the same transport using the physical test. Reviewed all three example layouts. No iPhone hardware or deliberate disconnect test.
+
+## T-005 Recover Mac reads and add menu bar access
+
+- Status **Completed**
+- 2026-12-13 · Started from a clean main at 35be465. Follow A1–A6 with simulated disconnects and opt-in read-only hardware checks. Do not replay settings or interrupt playback.
+
+- Added an app-owned controller, route invalidation, a single transient read retry and a menu bar panel. `SONIQUE_LIVE_READ=1 swift test --filter RecoveryTests` passed four simulated cases and five consecutive read-only sessions in 5.7 seconds. Covered stale completions, same-name replacement, permission denial, concurrent actions and no replay. No deliberate physical disconnect or mode changes.
+- Verified both app builds and rendered menu layout. Used the menu bar action to read the physical Clip, checked the selection in both surfaces and returned to the main window. Updated synchronization rules under D-004.
+
+## T-006 Check whether Clip exposes an iPhone-compatible service
+
+- Status **In progress** — Assess Core Bluetooth service discovery independently of the Mac RFCOMM transport.
+- EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.

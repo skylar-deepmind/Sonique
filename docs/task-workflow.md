@@ -54,3 +54,7 @@ Use [A1–A5](project-prompt.md) for changes to detection and preview behavior. 
 - If the check fails, inspect locally, remove sensitive material from every outgoing revision, and rerun before publishing. Avoid printing secret values. Never push a local backup. Publish only authorized refs.
 
 For a verified Clip, run the optional read-only check documented in the [README](../README.md). Only with express authorization to temporarily change the connected headset, run `SONIQUE_LIVE_SWITCH=restore-after-test swift test --filter switchModesAndRestore`. This changes physical listening modes. It attempts restoration even on test failure. An interruption or disconnect can prevent restoration, so verify the actual result independently. Never run it in CI or as a routine regression.
+
+### End-of-round synchronization
+
+Under [D-004](decisions.md), once a round of work is complete, verify the configured public origin is `skylar-deepmind/Sonique`, review the outgoing commits and metadata, run the applicable tests and privacy checks, and push only the reviewed main branch. Confirm the remote tip matches the local commit. Do not push unrelated changes or force an update. If a check fails or main has diverged, preserve the work, resolve safely within scope and report any remaining sync gap.

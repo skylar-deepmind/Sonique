@@ -37,7 +37,7 @@
     struct Snapshot {
       let reading: ClipReading
       // Swift hashes are process-local. Do not persist or report this binding.
-      fileprivate let binding: Int
+      let binding: Int
     }
 
     static func read() async throws -> ClipReading {
@@ -52,6 +52,11 @@
       defer { busy = false }
       try await Task.sleep(until: reopenAfter, clock: .continuous)
       try Task.checkCancellation()
+      if CBManager.authorization == .notDetermined {
+        // The initial OS permission prompt may block the caller until the user responds.
+        await Task.detached { _ = IOBluetoothDevice.pairedDevices() }.value
+        try Task.checkCancellation()
+      }
       guard CBManager.authorization != .denied, CBManager.authorization != .restricted else {
         throw ClipFailure.permission
       }

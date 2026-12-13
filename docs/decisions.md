@@ -25,3 +25,8 @@
 
 - [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
 - [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.
+
+## T-005 and T-006 · 2026-12-13
+
+- D-004 · The owner requests synchronization with the public GitHub main branch after each completed round once the outgoing changes pass tests, sanitization and privacy review. Revisit if publication instructions change or upstream diverges. No force pushes or unrelated refs.
+- [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.

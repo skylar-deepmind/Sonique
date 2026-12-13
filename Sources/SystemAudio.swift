@@ -71,7 +71,7 @@
             > 0,
           try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
         else { return nil }
-        return Output(name: try name(id), bluetooth: true, current: id == current)
+        return Output(name: try name(id), bluetooth: true, current: id == current, routeID: id)
       }
     }
 

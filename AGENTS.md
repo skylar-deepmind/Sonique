@@ -21,3 +21,5 @@ Write Git commit subjects and bodies in English. Include the task ID when assign
 Run `./scripts/check` for the starter. See [local setup](README.md) for prerequisites. Read the [screen specification](docs/design/2026-12-13-T-001-clip.md) for UI changes and [route boundaries](docs/decisions/2026-12-13-T-001-routing.md) for device work.
 
 This repository is public and licensed under GPL-3.0-only. Before committing or publishing, follow the [public repository checks](docs/task-workflow.md#public-repository-checks). Keep personal conversation, credentials, device identifiers and captures out of all tracked history.
+
+For completed work on main, follow the owner's [end-of-round synchronization instruction](docs/task-workflow.md#end-of-round-synchronization) after tests, sanitization and privacy review.

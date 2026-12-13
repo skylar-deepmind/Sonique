@@ -15,6 +15,10 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 
 A renamed device can be missed. Only the tested firmware and complete capability set allow changes. If a switch times out, the headset may already have changed. Read again before choosing another mode. Sonique does not change your system output or pair devices.
 
+### Menu bar
+
+Click the waveform in the Mac menu bar to use the same four controls while the main window is closed. Sonique only runs while the app is open. Use **打开 Sonique** to return to the main window or **退出** to quit. After Bluetooth authorization, a returning Clip triggers a fresh read. A transient read may retry once. Mode changes are never retried automatically.
+
 ## Run locally
 
 Use macOS with Xcode, an iOS Simulator SDK, XcodeGen and Python 3.9+. The verified setup is recorded in [progress](docs/progress.md).
