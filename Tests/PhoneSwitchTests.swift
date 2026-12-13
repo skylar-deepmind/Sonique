@@ -186,14 +186,22 @@
     }
   }
 
-  @Test(arguments: [UInt8(0), UInt8(1)])
-  @MainActor func phoneKeepsOneSessionAcrossReadTapAndRefresh(firstSequence: UInt8) throws {
+  @Test(
+    arguments: [UInt8(0), UInt8(1)],
+    [(Mode.standard, Mode.background), (.standard, .voice), (.leakage, .background)])
+  @MainActor func phoneKeepsOneSessionAcrossReadTapAndRefresh(
+    firstSequence: UInt8, transition: (Mode, Mode)
+  ) throws {
     let standby = PhoneModeStandby()
     defer { standby.release() }
     let session = try SessionFixture()
-    let baseline = snapshot(.standard)
-    let target = snapshot(.background)
-    let change = PhoneModeChange(previous: baseline, target: .background)
+    let (from, to) = transition
+    let baseline = snapshot(from)
+    let target = snapshot(to)
+    let change = PhoneModeChange(previous: baseline, target: to)
+    var commands: [[UInt8]] = []
+    if from == .leakage { commands.append([0xe8, 7, 1]) }
+    commands.append(to == .voice ? [0xe8, 6, 0] : [0xe8, 9, 0, 2])
     let start = ContinuousClock.now
     var opens = 0
     var completions = 0
@@ -233,8 +241,11 @@
     let switching = try begin(change)
     #expect(change.failure == .beforeChange)
     for frame in sample(baseline) { try session.deliver(frame.encoded) }
-    #expect(change.failure == .unconfirmed)
-    try session.deliver(MDRFrame(table: 1, sequence: firstSequence ^ 1, payload: []).encoded)
+    for index in commands.indices {
+      #expect(change.failure == .unconfirmed)
+      let sequence = firstSequence ^ UInt8(index % 2)
+      try session.deliver(MDRFrame(table: 1, sequence: sequence ^ 1, payload: []).encoded)
+    }
     #expect(change.failure == .verifyingChange)
     _ = try switching.poll(at: start.advanced(by: .seconds(1)), connectionID: 5) {
       throw PhoneReadFailure.session
@@ -245,9 +256,9 @@
     var decoder = MDRFrame.Decoder()
     let requests = try #require(session.sent).compactMap { try decoder.append($0) }
       .filter { $0.table == 12 }
-    #expect(requests.count == 29)
-    #expect(requests.map(\.sequence) == (0..<29).map { UInt8($0 % 2) ^ firstSequence })
-    #expect(requests.filter { $0.payload.first == 0xe8 }.map(\.payload) == [[0xe8, 9, 0, 2]])
+    #expect(requests.count == 4 * 7 + commands.count)
+    #expect(requests.map(\.sequence) == requests.indices.map { UInt8($0 % 2) ^ firstSequence })
+    #expect(requests.filter { $0.payload.first == 0xe8 }.map(\.payload) == commands)
     standby.release()
     #expect(session.input.streamStatus == .closed && session.output.streamStatus == .closed)
   }

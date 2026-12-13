@@ -4,12 +4,12 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) prioritizes two-ear use. Verified installation, launch and retention of the isolated Debug 0.1 (12) comparison. Builds 10 and 11 stopped before a mode read. Neither reached a switch or manual refresh.
-- **Confirmed next action** — Use only the restarted [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) comparison. Await the two screen results and audible mode reports. Keep the current screen open until the results are recorded.
-- **Recommendations** — First compare ongoing use and a fresh two-ear start. Check for unsolicited notifications around one left double tap per condition. Only a verified read can enable a user-selected change and refresh. Resume [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only work after A10.
-- **Blockers and decisions needed** — A real headset and user tap are required. A notification alone cannot verify all settings. Hearing a change without receiving data cannot establish whether the phone or headset withheld a message.
+- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) met A10 twice on iPhone with both earbuds and multipoint off. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only verification remains open.
+- **Confirmed next action** — No further device action scheduled. Leave Debug 0.1 (12) installed. Keep the two successful [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) results as the baseline.
+- **Recommendations** — First check an ordinary two-ear launch without the tap prompt to isolate the initial read. Then check A9 without the left earbud. Only compare multipoint settings separately if the listener wants to investigate dual-device use.
+- **Blockers and decisions needed** — Further hardware evidence needs user participation. No change to pairing or multipoint requested. No cause established for earlier silence.
 - **Resume here** — See [A6, A9 and A10](project-prompt.md#acceptance-criteria), [ACT-007](design/2026-12-13-T-001-clip.md), [ADR-001](decisions/2026-12-13-T-001-routing.md), [reader](../Sources/PhoneModeReader.swift) and [session](../Sources/PhoneModeChannel.swift).
-- **Verification** — A1–A5 complete. Mac verified all four modes on 2.0.3. Build 12 covered passive observation and full reads in simulation. No successful iPhone change confirmed.
+- **Verification** — A1–A5 complete. Mac verified all four modes on 2.0.3. iPhone build 12 verified changes to Voice Boost and Background Music and matching manual refreshes. Remaining A6 targets, interruption handling on hardware and A9 switching are unverified.
 
 ## T-002 Prepare the public repository
 
@@ -117,7 +117,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-009 Switch and verify listening modes on iPhone
 
-- Status **In progress** — Establish two-ear reading, switching and refresh before resuming right-only verification.
+- Status **Completed**
 - 2026-12-13 · Started from clean main at a006961. [Q-003](decisions.md) prioritizes actual switching. Reused the Mac transaction for iPhone Debug with a fresh baseline, bound route and accessory, one 10-second session, a three-second minimum remaining before the first setting command, and full readback after settling. [ACT-007](design/2026-12-13-T-001-clip.md) replaces Debug preview tiles. Release retains previews.
 - `./scripts/check` passed on macOS with 60 routine tests, Swift lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. [Switch tests](../Tests/PhoneSwitchTests.swift) cover all 16 mode pairs, partial sends, premature acknowledgements, stale state, firmware, identity, distance, timeout, double taps, foreground loss, no replay and a complete in-memory stream exchange.
 - Inspected rendered connected, switching, failure and read-only states. An isolated iPhone 16 Simulator on iOS 18.6 showed disabled choices with no Clip at normal and accessibility sizes. Verified signed Debug 0.1 (9) includes the mode transaction and protocol. Release on Simulator excludes the transport, declaration and transaction. No iPhone installation or hardware switching during local checks.
@@ -140,3 +140,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Authorized physical iPhone update from Debug 11 to 12 verified. Launched the two-ear comparison and confirmed build 12 remained installed. The comparison waits for user input. Results are shown locally and not collected from the phone. No hardware outcome inferred from launch.
 - Excluded the first comparison after computer audio was heard on removal from the case. Mac inventory showed Clip as both default and system output. At the user's request, verified build 12 before and after a single relaunch into the comparison screen. The next Mac inventory showed no Clip output. No reinstallation or automatic change.
 - After relaunch, 61 Mac audio inventories taken every two seconds over two minutes showed no Clip output. This does not prove Bluetooth exclusivity. `./scripts/check` passed with 65 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests skipped.
+
+- 2026-12-13 · [A10](project-prompt.md#acceptance-criteria) passed in both restarted [build 12 comparisons](prototypes/2026-12-13-T-009-two-ear-response.md). The listener reported normal recognition in Sound Connect and Sonique after disabling multipoint. Both tap windows registered a mode notification. Continuous wear verified Standard to Voice Boost. A fresh start verified Sound Leakage Suppression to Background Music. Each manual refresh agreed. The ordinary initial read and the effect of multipoint alone remain unverified.
+- Extended the [session regression](../Tests/PhoneSwitchTests.swift) to exercise both observed transitions and the existing Standard to Background Music case with either starting sequence. All six cases passed on memory streams. No changes to app behavior or further phone actions.
+- `./scripts/check` passed on macOS with 65 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests skipped.
