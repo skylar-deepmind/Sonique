@@ -186,7 +186,8 @@
     }
   }
 
-  @Test @MainActor func phoneKeepsOneSessionAcrossReadTapAndRefresh() throws {
+  @Test(arguments: [UInt8(0), UInt8(1)])
+  @MainActor func phoneKeepsOneSessionAcrossReadTapAndRefresh(firstSequence: UInt8) throws {
     let standby = PhoneModeStandby()
     defer { standby.release() }
     let session = try SessionFixture()
@@ -221,6 +222,7 @@
       attempt.close()
       #expect(session.input.streamStatus != .closed)
     }
+    if firstSequence == 1 { session.streams.open(recoveringWith: 1) }
     let initial = try begin(nil)
     session.ready()
     try finish(initial, baseline)
@@ -232,7 +234,7 @@
     #expect(change.failure == .beforeChange)
     for frame in sample(baseline) { try session.deliver(frame.encoded) }
     #expect(change.failure == .unconfirmed)
-    try session.deliver(MDRFrame(table: 1, sequence: 1, payload: []).encoded)
+    try session.deliver(MDRFrame(table: 1, sequence: firstSequence ^ 1, payload: []).encoded)
     #expect(change.failure == .verifyingChange)
     _ = try switching.poll(at: start.advanced(by: .seconds(1)), connectionID: 5) {
       throw PhoneReadFailure.session
@@ -244,10 +246,37 @@
     let requests = try #require(session.sent).compactMap { try decoder.append($0) }
       .filter { $0.table == 12 }
     #expect(requests.count == 29)
-    #expect(requests.map(\.sequence) == (0..<29).map { UInt8($0 % 2) })
+    #expect(requests.map(\.sequence) == (0..<29).map { UInt8($0 % 2) ^ firstSequence })
     #expect(requests.filter { $0.payload.first == 0xe8 }.map(\.payload) == [[0xe8, 9, 0, 2]])
     standby.release()
     #expect(session.input.streamStatus == .closed && session.output.streamStatus == .closed)
+  }
+
+  @Test @MainActor func phoneUsesZeroOnFreshReadAfterSilentRetainedOne() throws {
+    let first = try SessionFixture()
+    first.streams.open()
+    first.ready()
+    for frame in sample(snapshot(.standard)) { try first.deliver(frame.encoded) }
+    let start = ContinuousClock.now
+    let deadline = start.advanced(by: .seconds(10))
+    let standby = PhoneModeStandby()
+    defer { standby.release() }
+    standby.keep(first.streams, route: "output", id: 5)
+    let attempt = PhoneModeAttempt(deadline: deadline)
+    defer { attempt.close() }
+    _ = try attempt.poll(at: start, connectionID: 5) {
+      try #require(
+        try standby.take(route: "output", id: 5, change: nil, deadline: deadline, wake: {}))
+    }
+    let one = MDRFrame(table: 12, sequence: 1, payload: [0, 0]).encoded
+    #expect(try #require(first.sent).suffix(one.count) == Data(one))
+    _ = try attempt.poll(at: start.advanced(by: .seconds(4)), connectionID: 5) {
+      throw PhoneReadFailure.session
+    }
+    let second = try SessionFixture()
+    _ = try attempt.poll(at: start.advanced(by: .seconds(5)), connectionID: 5) { second.streams }
+    second.ready()
+    #expect(attempt.reopened && second.sent == Data(ClipQuery().request.encoded))
   }
 
   @Test(arguments: ["expired", "route", "accessory", "ended", "cancelled"])

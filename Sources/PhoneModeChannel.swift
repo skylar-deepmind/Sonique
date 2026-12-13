@@ -45,8 +45,13 @@
       self.wake = wake
     }
 
-    func open() {
+    var nextSequence: UInt8 { exchange.nextSequence }
+
+    func open(recoveringWith sequence: UInt8? = nil) {
       guard !active else { return }
+      if let sequence, change == nil {
+        exchange = PhoneModeExchange(firstSequence: sequence)
+      }
       active = true
       for stream: Stream in [input, output] {
         stream.delegate = self
@@ -220,6 +225,7 @@
     private var confirmAt: ContinuousClock.Instant?
     private var streams: PhoneModeStreams?
     private var reopenAt: ContinuousClock.Instant?
+    private var recoverySequence: UInt8?
     private var closed = false
     private(set) var reopened = false
 
@@ -281,6 +287,8 @@
         if change == nil, !reopened, now.duration(to: deadline) >= .seconds(4),
           streams.silent(at: now)
         {
+          // Try the other starting bit only for the first GET on a fresh read-only session.
+          recoverySequence = streams.nextSequence
           streams.close()
           self.streams = nil
           reopenAt = now.advanced(by: .milliseconds(800))
@@ -295,7 +303,7 @@
       }
       reopened = reopenAt != nil
       reopenAt = nil
-      streams?.open()
+      streams?.open(recoveringWith: recoverySequence)
       return nil
     }
   }

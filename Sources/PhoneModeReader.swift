@@ -226,6 +226,7 @@
 
     var reading: ClipReading? { outbound.isEmpty ? transaction.reading : nil }
     var mode: Mode? { reading?.mode }
+    var nextSequence: UInt8 { transaction.nextSequence }
     var acknowledgedChange: Bool { transaction.settling || transaction.timeout == .readbackTimeout }
 
     mutating func continueSession(change: PhoneModeChange?) throws {

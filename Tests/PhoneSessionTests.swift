@@ -122,7 +122,8 @@
     _ = try tick(fresh)
     #expect(opened == 2 && attempt.reopened)
     second.ready()
-    #expect(second.sent == initial)
+    let alternate = MDRFrame(table: 12, sequence: 1, payload: [0, 0])
+    #expect(second.sent == Data(alternate.encoded))
     first.streams.stream(first.input, handle: .errorOccurred)
     let replies: [[UInt8]] = [
       [1, 0, 3, 0, 0, 0], [5, 1, 13] + Array("LinkBuds Clip".utf8),
@@ -131,6 +132,12 @@
     ]
     for (index, payload) in replies.enumerated() {
       #expect(try tick(fresh) == nil)
+      var decoder = MDRFrame.Decoder()
+      let requests = try #require(second.sent).compactMap { try decoder.append($0) }
+        .filter { $0.table == 12 }
+      try #require(requests.count == index + 1)
+      try #require(requests.last?.sequence == UInt8((index + 1) % 2))
+      #expect(!requests.contains { $0.payload.first == 0xe8 })
       try second.deliver(MDRFrame(table: 12, sequence: UInt8(index % 2), payload: payload).encoded)
     }
     #expect(try tick(fresh)?.mode == .voice)
