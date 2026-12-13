@@ -3,7 +3,8 @@
 - [Intent and scope](intent.md) covers users, commitments, boundaries and acceptance criteria.
 - [Decisions](decisions.md) records current choices, reasons and conditions for reconsideration.
 - [Progress](progress.md) tracks open work, next steps and verification results.
-- [Documentation rules](AGENTS.md) explain categories, naming and links.
+- [Documentation guide](AGENTS.md) directs task updates and new records to the relevant rules.
+- [Writing guide](writing.md) covers filenames, metadata and decisions.
 - [Task workflow](task-workflow.md) covers skill selection, verification, commits and publication.
 - [Startup request and acceptance scenarios](project-prompt.md) define the initial milestone.
 - [Design](design/2026-12-13-T-001-clip.md) guides UI changes, screen states and layout choices.

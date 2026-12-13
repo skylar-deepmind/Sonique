@@ -2,7 +2,7 @@
 
 ## Choosing the scope of work
 
-Distinguish discussion, review and implementation. Read-only questions need no task record. For changes, check [progress](progress.md), reuse the task ID and update only the affected areas. Keep feature requests with their tasks. Publishing, uploading and pushing require authorization covering the action. See the [standing authorization for main](#end-of-round-synchronization).
+Distinguish discussion, review and implementation. Read-only questions need no task record. For changes, check [progress](progress.md), reuse the task ID and read applicable guides from the root to each affected directory. Update only the affected areas. Keep feature requests with their tasks. Publishing, uploading and pushing require authorization covering the action. See the [standing authorization for main](#end-of-round-synchronization).
 
 - Use `start-project` for unfinished setup and `migrate-project-memory` for existing project guidance.
 - For consequential ambiguity, check the evidence first. Use `clarify-intent` only for unresolved choices, then return to the task. Handle straightforward changes directly.
@@ -42,13 +42,13 @@ Write project documentation and updates in English, including task entries, veri
 
 ## Project documentation
 
-- Update a relevant existing document when it can hold the information clearly. Give durable architecture, interface contracts, verification guidance, and procedures a suitable document and link from the closest relevant index. Link new topics from the [documentation index](README.md). Update the root guide only when a project-wide constraint or a required route changes.
+- Update a relevant existing document when it can hold the information clearly. Give durable architecture, interface contracts, verification guidance, and procedures a suitable document and link from the closest relevant index. Link new topics from the [documentation index](README.md). Keep every `AGENTS.md` short. Put project-wide constraints at the root and only distinct local constraints and links in deeper guides. Link new guides from the nearest relevant index. Keep detailed procedures in the linked documents.
 - When a confirmed decision is replaced, keep its ID and put the current rule first. Keep the dated prior rule, name the revision that superseded it, and identify the changed part for a partial replacement. Record the reason when documented and link the confirmation, task, and acceptance evidence when available. Keep the confirmation date separate from any verified implementation or release version. Update affected active requirements and acceptance instructions. Point historical guidance that may still be followed to the current rule.
 - Record small tasks inline in the task index. Use `tasks/YYYY-MM-DD-T-001-short-description.md` beside it by default when a task needs multiple rounds of investigation, substantial evidence, or a separate file for parallel edits. Keep the original ID and detail file across rounds. Preserve IDs and references to decisions and evidence when moving records, and verify the links.
 
 ## Document and experiment checks
 
-Read [documentation rules](AGENTS.md) before writing. New task details have a unique document ID (for example TASK-023), a separate task field (T-023) matching the progress section, and the standard metadata. Existing undated files remain valid. Keep substantive changes and verification in the entry body. Resume using the current stage, known evidence and next action in [progress](progress.md).
+Read the [documentation guide](AGENTS.md) before writing. Use the [detail format](writing.md#detail-files) for new task records such as TASK-023. Existing undated files remain valid. Keep substantive changes and verification in the entry body. Resume using the current stage, known evidence and next action in [progress](progress.md).
 
 Keep experimental code and data outside every Git repository, including ignored directories. Store only text reports in prototypes. Review staged paths and content before every commit. If installed, run `python3 .codex/check_workflow_docs.py --staged` from the project root and fix issues in the intended change before committing. This supplements manual inspection. Do not stage unrelated work or copy experimental code into application sources.
 

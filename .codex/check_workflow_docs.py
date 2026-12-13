@@ -60,7 +60,8 @@ def check_docs(root, changed, added, staged=False):
     for name in reserved:
         if (name in tracked if staged else (root / name).exists()):
             problems.append(f"{name} 实验工作区不能进入仓库")
-    if not any(n.startswith(DOCS) for n in changed):
+    # Any Markdown deletion can break a guide outside the documentation tree.
+    if not any(n.startswith(DOCS) or n.endswith(".md") for n in changed):
         return problems
     paths = names(root, "ls-files", "-z", "--cached", *(["--others", "--exclude-standard"] if not staged else []))
     if not staged:
@@ -68,11 +69,11 @@ def check_docs(root, changed, added, staged=False):
     symlinks = set()
     if staged:
         symlinks = {os.fsdecode(row.partition(b"\t")[2]) for row in
-                    git(root, "ls-files", "-s", "-z", "--", DOCS).split(b"\0") if row.startswith(b"120000 ")}
+                    git(root, "ls-files", "-s", "-z", "--", DOCS, ":(glob)**/AGENTS.md").split(b"\0") if row.startswith(b"120000 ")}
     ids = defaultdict(list)
     docs = {}
     for name in sorted(paths):
-        if not name.startswith(DOCS):
+        if not name.startswith(DOCS) and Path(name).name != "AGENTS.md":
             continue
         path = root / name
         if name in symlinks or (not staged and (path.is_symlink() or not path.resolve().is_relative_to(root))):
@@ -86,7 +87,7 @@ def check_docs(root, changed, added, staged=False):
         if not staged and not path.is_file():
             continue
         text = (git(root, "show", ":" + name) if staged else path.read_bytes()).decode("utf-8-sig", "replace").replace("\r\n", "\n")
-        fields = metadata(text)
+        fields = {} if path.name == "AGENTS.md" else metadata(text)
         docs[name] = (text, fields)
         if fields.get("id"):
             ids[fields["id"]].append(name)
@@ -126,6 +127,7 @@ def check_docs(root, changed, added, staged=False):
                 if missing:
                     problems.append(f"{name} 缺少决策内容 " + ", ".join(missing))
         prose = re.sub(r"(?ms)^(```|~~~).*?^\1[^\n]*$", "", text)
+        prose = re.sub(r"`[^`\n]*`", "", prose)
         for target in re.findall(r"\]\(([^)\n]+)\)", prose):
             dest = unquote(target.split("#")[0].strip("<>"))
             if not dest or dest.startswith("/") or re.match(r"^[a-z]+:", dest):
