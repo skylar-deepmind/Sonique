@@ -27,7 +27,9 @@ In a local Debug build, tap **读取耳机音效** while Clip is the current out
 
 If audio works but the mode is unavailable, tap **重新读取音效**. You can use Sonique independently of Sound Connect. Right-only support is experimental. In [one build 7 test](docs/progress.md#t-006-check-whether-clip-exposes-an-iphone-compatible-service) with the Mac disconnected, the app read Standard on its first session in 1.843 seconds. This was a mode-first launch. Repeatability and recovery on hardware remain unverified.
 
-Sonique waits for both communication streams to open. In Debug build 7, three seconds of silence after the first query can trigger one fresh app session on the same Clip within the original 10 seconds. This leaves Bluetooth pairing and the audio route alone. Any incoming data prevents another session. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+If the mode service appears after the read starts, iPhone Debug build 8 checks for the same connection again at least 200 ms later. A service present at the first check can open immediately. This timing change has only been tested in simulation.
+
+Sonique waits for both communication streams to open. Since Debug build 7, three seconds of silence after the first query can trigger one fresh app session on the same Clip within the original 10 seconds. This leaves Bluetooth pairing and the audio route alone. Any incoming data prevents another session. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
 
 For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 

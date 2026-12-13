@@ -10,6 +10,14 @@ Start with a runnable project on both platforms. Show what the OS can see, let t
 
 See [decisions](decisions.md) for open choices and [progress](progress.md) for verification.
 
+## Ideas for later evaluation · 2026-12-13
+
+These examples have no assigned priority or implementation commitment. Defer visual refinements until the functions are clearer.
+
+- **Hear alerts during music on another device.** [Clip multipoint](https://helpguide.sony.net/mdr/2999/v1/en/contents/F034_Connecting_the_headset_to_2_devices_simultaneously.html) continues playing the first source. Check whether [iPhone notifications on Mac](https://support.apple.com/zh-cn/120684) cover the common direction and produce audible alerts. For simultaneous content, evaluate sending [authorized Mac audio](https://developer.apple.com/documentation/CoreAudio/capturing-system-audio-with-core-audio-taps) to an [iPhone mixer](https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/mixwithothers) over the local network. Measure delay and energy use. Delivery of every system sound is unproven.
+- **Customize background listening.** Compare the [three reported Clip distance settings](https://github.com/mos9527/SonyHeadphonesClient/blob/6d6296ad48e02d58a9d1eb65a6f546a3a8069824/docs/device-support/WF-LC900.md) on the same track. Sonique already preserves distance on Mac. More flexible room effects could process app-owned audio in [AVAudioEngine](https://developer.apple.com/documentation/avfaudio/avaudioengine). No evidence of support for uploading custom effects to Clip.
+- **Understand short runtime.** Compare charge loss per hour on the same earbud with matched playback, volume, codec and call time. Use start and end samples. Vary one [Sony-documented power factor](https://helpguide.sony.net/mdr/2999/v1/en/contents/F017_Available_operating_time.html) at a time. Keep phone energy and earbud runtime separate. The cause of the reported drain is unknown.
+
 ## Initial model and design · 2026-12-13
 
 Focus on LinkBuds Clip (WF-LC900). Present 标准, 背景音, 人声增强 and 漏音抑制 in that order. The light purple grid is provisional. Review it as real device control becomes available. [Startup acceptance](project-prompt.md) separates an operating system observation and local UI preview from the eventual hardware behavior.

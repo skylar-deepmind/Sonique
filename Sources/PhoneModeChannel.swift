@@ -109,8 +109,11 @@
   }
 
   @MainActor final class PhoneModeAttempt {
+    static let pollInterval: Duration = .milliseconds(200)
     private let deadline: ContinuousClock.Instant
     private var connection: Int?
+    private var waitingForService = false
+    private var confirmAt: ContinuousClock.Instant?
     private var streams: PhoneModeStreams?
     private var reopenAt: ContinuousClock.Instant?
     private var closed = false
@@ -140,8 +143,22 @@
         let failure = streams.deadlineFailure
         throw reopened && failure == .silence ? PhoneReadFailure.silentAfterReopen : failure
       }
+      guard let connectionID else {
+        guard streams == nil, reopenAt == nil else { throw PhoneReadFailure.lostAccessory }
+        waitingForService = true
+        confirmAt = nil
+        return nil
+      }
       if let connection, connection != connectionID { throw PhoneReadFailure.lostAccessory }
-      guard let connectionID else { return nil }
+      connection = connectionID
+      if waitingForService {
+        guard let confirmAt else {
+          self.confirmAt = now.advanced(by: Self.pollInterval)
+          return nil
+        }
+        guard now >= confirmAt else { return nil }
+        waitingForService = false
+      }
       if let streams {
         if let mode = try streams.checkedResult() { return mode }
         if !reopened, now.duration(to: deadline) >= .seconds(4), streams.silent(at: now) {
@@ -152,7 +169,6 @@
         return nil
       }
       if let reopenAt, now < reopenAt { return nil }
-      connection = connectionID
       do {
         streams = try makeStreams()
       } catch PhoneReadFailure.session where reopenAt != nil {
@@ -200,7 +216,7 @@
       let timer = Task {
         while !Task.isCancelled {
           wake.yield(())
-          try await Task.sleep(for: .milliseconds(200))
+          try await Task.sleep(for: PhoneModeAttempt.pollInterval)
         }
       }
       let attempt = PhoneModeAttempt(deadline: deadline)

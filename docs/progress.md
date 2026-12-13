@@ -4,10 +4,10 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — Mac supports four Clip modes. Installed iPhone Debug 0.1 (7) read Standard in 1.843 seconds on the first session with only the right earbud in use and the Mac disconnected. The phone tiles remain previews.
-- **Confirmed next action** — Leave build 7 installed. The single authorized [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) trial is complete. No further device actions are authorized.
-- **Recommendations** — Check the normal manual button and foreground return independently of Sound Connect. Count first-session reads and successful recovery separately. Observe recovery only if the first session naturally goes silent.
-- **Blockers and decisions needed** — Multipoint interference is unproven. Further installations and physical trials require approval. No setting changes or deliberate disconnections. Review manufacturer access before distribution.
+- **Current stage** — Mac supports four Clip modes. Installed iPhone Debug 0.1 (7) read Standard once in 1.843 seconds with only the right earbud in use. Local build 8 rechecks late service availability. Phone controls remain previews.
+- **Confirmed next action** — None pending for this round of [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service). Leave build 7 installed. Defer further forced comparisons and visual refinements. [Future ideas](intent.md#ideas-for-later-evaluation--2026-12-13) are unranked.
+- **Recommendations** — First use ordinary manual reads to assess the right-only use case. Then check foreground return for stale state. Count first-session reads and successful recovery separately. No Sound Connect comparison required.
+- **Blockers and decisions needed** — Neither pickup order nor multipoint interference is established. Further installations and physical trials require approval. Review manufacturer access before distribution.
 - **Resume here** — Follow [EXP-004](prototypes/2026-12-13-T-006-stream-readiness.md) and [A9](project-prompt.md#acceptance-criteria). Check the [reader](../Sources/PhoneModeReader.swift) and [accessory session](../Sources/PhoneModeChannel.swift) against [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
 
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Right-only launch read verified. Normal manual reads, foreground return and recovery on hardware remain unverified.
+- Status **In progress** — Local build 8 verified in simulation. Normal manual reads, foreground return and recovery on hardware remain unverified.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -98,6 +98,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - `./scripts/check` passed on macOS with 48 routine tests, lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. In-memory streams exercised a silent first session followed by all seven verified replies in the second. Tests covered disposal, cancellation, incomplete submission, pending data, identity changes, failed reopening and the two-session limit. Verified signed build 7 excludes change transactions and Release on Simulator excludes the accessory declaration and framework.
 - 2026-12-13 · [A9](project-prompt.md#acceptance-criteria) on signed iPhone Debug 0.1 (7) from c1712c0. Verified the signature, absence of mode change transactions, update from build 6, launch and retention. With working right-only audio and the Mac disconnected from Clip, one authorized mode-first launch matched one audio route, opened one session and completed all seven checks. Standard was read in 1,843 ms from query start. No session replacement occurred. No mode or Bluetooth settings changed.
 - This is the first complete right-only read in the integrated app. The launch option skipped automatic battery and firmware lookup. A single successful first session cannot establish repeatability, recovery effectiveness or the cause of earlier silence. `./scripts/check` passed with 48 routine tests, Swift lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped.
+- 2026-12-13 · Reviewed Clip and iOS community implementations in [EXP-004](prototypes/2026-12-13-T-006-stream-readiness.md). No verified pickup order emerged. Debug 0.1 (8) confirms late service visibility after at least 200 ms, preserving immediate reads, the two-session ceiling and the original deadline. No installation, hardware trial or setting change. Build 7 remains installed.
+- Three new in-memory regression tests failed on the old reader and passed with the change. `./scripts/check` passed on macOS with 51 routine tests, Swift lint, Mac and iOS Simulator Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. Verified the signed build 8 contains the reader and excludes mode change transactions. Release on Simulator excludes the accessory protocol and framework.
 
 ## T-007 Simplify the project guide
 

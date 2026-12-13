@@ -36,6 +36,63 @@
     }
   }
 
+  @Test @MainActor func phoneLateServiceMustRemainAvailableBeforeOpening() throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    let session = try SessionFixture()
+    var opened = 0
+    func tick(_ milliseconds: Int, _ id: Int?) throws {
+      _ = try attempt.poll(at: start.advanced(by: .milliseconds(milliseconds)), connectionID: id) {
+        opened += 1
+        return session.streams
+      }
+    }
+    try tick(0, nil)
+    try tick(100, 1)
+    try tick(180, 1)
+    #expect(opened == 0)
+    try tick(250, nil)
+    try tick(400, 1)
+    try tick(599, 1)
+    #expect(opened == 0)
+    try tick(600, 1)
+    #expect(opened == 1 && !attempt.reopened)
+    session.ready()
+    #expect(session.sent == Data(ClipQuery().request.encoded))
+    try tick(800, 1)
+    #expect(opened == 1)
+    #expect(throws: PhoneReadFailure.lostAccessory) { try tick(900, nil) }
+  }
+
+  @Test @MainActor func phoneLateServiceRejectsReplacementAcrossGap() throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    func tick(_ offset: Int, _ id: Int?) throws {
+      _ = try attempt.poll(at: start.advanced(by: .seconds(offset)), connectionID: id) {
+        throw PhoneReadFailure.session
+      }
+    }
+    try tick(0, nil)
+    try tick(1, 1)
+    try tick(2, nil)
+    #expect(throws: PhoneReadFailure.lostAccessory) { try tick(3, 2) }
+  }
+
+  @Test @MainActor func phoneLateServiceCannotExtendDeadline() throws {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+    let attempt = PhoneModeAttempt(deadline: deadline)
+    defer { attempt.close() }
+    _ = try attempt.poll(at: .now, connectionID: nil) { throw PhoneReadFailure.session }
+    _ = try attempt.poll(at: deadline.advanced(by: .milliseconds(-100)), connectionID: 1) {
+      throw PhoneReadFailure.session
+    }
+    #expect(throws: ClipFailure.timeout) {
+      try attempt.poll(at: deadline, connectionID: 1) { throw PhoneReadFailure.session }
+    }
+  }
+
   @Test @MainActor func phoneCompletesAllChecksInFreshSessionAfterSilence() throws {
     let start = ContinuousClock.now
     let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
