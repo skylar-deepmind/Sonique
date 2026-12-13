@@ -19,6 +19,7 @@ struct Panel: View {
   var layout: PanelLayout
   var refresh: () -> Void
   var select: (Mode) -> Void
+  var readMode: (() -> Void)? = nil
   @State private var refreshed = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,6 +63,26 @@ struct Panel: View {
       .multilineTextAlignment(layout == .grid ? .center : .leading)
       .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
       .padding(.top, layout == .grid ? 0 : 24)
+      if let readMode, state.detection == .current || state.detection == .available {
+        Button(action: readMode) {
+          HStack(spacing: 7) {
+            Image(systemName: state.headset == .idle ? "earbuds" : "arrow.clockwise")
+              .accessibilityHidden(true)
+            Text(state.headset.title)
+          }
+          .font(.body.weight(.medium))
+          .foregroundStyle(violet)
+          .padding(.horizontal, 16).frame(minHeight: 38)
+          .background(.white.opacity(0.9), in: Capsule())
+        }
+        .disabled(state.headset == .loading)
+        .accessibilityHint("从耳机重新读取音效")
+        .padding(.top, 12)
+        if case .failure(let message) = state.headset {
+          Text(message).font(.subheadline).foregroundStyle(muted)
+            .multilineTextAlignment(.center).padding(.top, 6)
+        }
+      }
       ViewThatFits(in: .horizontal) {
         HStack {
           previewTitle.fixedSize()
@@ -74,7 +95,7 @@ struct Panel: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.top, layout == .compact ? 24 : 38).padding(.bottom, 14)
+      .padding(.top, layout == .compact || readMode != nil ? 24 : 38).padding(.bottom, 14)
       VStack(spacing: 12) {
         switch layout {
         case .grid:

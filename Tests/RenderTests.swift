@@ -11,8 +11,9 @@
     for layout in PanelLayout.allCases {
       var state = ClipState()
       state.refresh { [Output(name: "LinkBuds Clip", bluetooth: true, current: true)] }
+      state.headset = .result(.standard)
       state.selectPreview(.voice)
-      let view = Panel(state: state, layout: layout, refresh: {}, select: { _ in })
+      let view = Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {})
         .frame(width: 390)
         .background(Panel.backdrop)
         .environment(\.colorScheme, .light)

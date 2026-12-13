@@ -57,16 +57,34 @@ enum Mode: String, CaseIterable, Sendable {
   case leakage = "漏音抑制"
 }
 
+enum HeadsetRead: Equatable {
+  case idle, loading
+  case result(Mode)
+  case failure(String)
+
+  var title: String {
+    switch self {
+    case .idle: "读取耳机音效"
+    case .loading: "正在读取…"
+    case .result(let mode): "上次读取 · " + mode.rawValue
+    case .failure: "重新读取"
+    }
+  }
+}
+
 struct ClipState {
+  var headset: HeadsetRead = .idle
   private(set) var detection: Detection = .checking
   private(set) var preview: Mode?
 
   mutating func refresh(using read: () throws -> [Output]) {
+    let previous = detection
     do {
       detection = Detection(outputs: try read())
     } catch {
       detection = .failed
     }
+    if detection != previous { headset = .idle }
   }
 
   mutating func selectPreview(_ mode: Mode) {

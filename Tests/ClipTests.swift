@@ -59,3 +59,13 @@ private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
     #expect(outputs.filter(\.current).count <= 1)
   }
 #endif
+
+@Test func aReadIsIndependentOfThePreviewAndExpiresOnRouteChange() {
+  var state = ClipState()
+  state.refresh { [clip] }
+  state.headset = .result(.voice)
+  state.selectPreview(.background)
+  #expect(state.headset == .result(.voice))
+  state.refresh { [xm5] }
+  #expect(state.headset == .idle)
+}

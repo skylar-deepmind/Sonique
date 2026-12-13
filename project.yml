@@ -19,6 +19,8 @@ targets:
     settings:
       base:
         ENABLE_APP_SANDBOX: YES
+        ENABLE_RESOURCE_ACCESS_BLUETOOTH: YES
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取已连接的 LinkBuds Clip 的型号、固件和音效，不会修改耳机设置。"
   SoniquePhone:
     type: application
     platform: iOS
