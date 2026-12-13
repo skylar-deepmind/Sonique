@@ -68,6 +68,14 @@ The user confirmed left-only use. The same signed diagnostic build used for the 
 
 Both single-ear attempts with this build stopped at discovery. That does not establish a left-side advantage or a requirement to wear both earbuds. The earlier successful two-ear read used the build without stream diagnostics.
 
-### Next comparison
+### Sixth authorized launch · Both earbuds, diagnostic build
 
-Retain the diagnostic build outside Git. With separate approval, first repeat the two-ear control with this exact build. If discovery also fails with both earbuds, investigate protocol visibility before changing the query or drawing conclusions about earbud choice. If the read succeeds, compare single-ear and two-ear launches without reinstalling between conditions. Start each bounded read only after the user confirms the condition and the Clip route is present.
+The user confirmed both earbuds were in use. The same signed diagnostic build used for the right-only retry and left-only trial matched Clip audio at 14 ms. Discovery timed out at 10.05 seconds. No eligible accessory appeared, no session opened and no mode query was sent. The later console timeout was separate. The original signed Sonique 0.1 installation was restored and verified. No settings, pairing or audio route changes were requested.
+
+All three launches of this build detected Clip audio and stopped at the same discovery step. This two-ear control did not reproduce the earlier successful read. Wearing one earbud is not necessary for this failure. The observations do not establish a left/right difference, a build regression or the cause of Sound Connect failures.
+
+### Next investigation
+
+The protocol declared in the signed probe matches the discovery filter. The filter combines connection and protocol availability, so the timeout cannot distinguish an absent accessory from one not offering the expected protocol. The stream diagnostics run too late to explain this failure.
+
+Retain the probe outside Git. Before repeating physical trials, distinguish these discovery outcomes using only categorical observations, without logging accessory names, identifiers or protocol lists. With separate approval, compare launches and foreground returns in one installation with a stable Clip audio route. Keep identity checks and the read-only boundary unchanged.
