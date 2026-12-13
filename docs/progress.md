@@ -2,9 +2,14 @@
 
 See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
-## Current stage
+## Next Steps
 
-[A1–A5](project-prompt.md) are complete. Mac mode switching has physical evidence on firmware 2.0.3. Mac menu controls and iPhone battery and firmware reads have been exercised on hardware. Remaining [A6](project-prompt.md) coverage includes deliberate Bluetooth disconnects and an iPhone mode transport. No claim of improved reliability over Sound Connect.
+- **Current stage** — LinkBuds Clip works on Mac for all four modes. iPhone reads battery and firmware. Its mode tiles are previews.
+- **Confirmed next action** — None pending. The priorities below are proposals.
+- **Recommendations** — First identify a way to read the active mode on iOS so the app can verify switches. Then measure Mac recognition after reconnects. Consecutive reads alone cannot establish recovery.
+- **Blockers and decisions needed** — The expected iOS control service was absent in [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md). Keep writes disabled on iPhone. Deliberate disconnections or setting changes require specific authorization.
+- **Resume here** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), compare [the iOS reader](../Sources/PhoneReader.swift) and [transport decisions](decisions/2026-12-13-T-001-routing.md) with new protocol evidence before repeating discovery. For [T-005](#t-005-recover-mac-reads-and-add-menu-bar-access), review [Mac recovery](../Sources/MacController.swift) and [simulated failures](../Tests/RecoveryTests.swift) before planning a physical reconnect test.
+- **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
 
 ## T-002 Prepare the public repository
 
@@ -59,3 +64,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Checked local links and section anchors from the root and index, including setup, UI, device boundaries and publication. Repeated read-only previews were stable. `./scripts/check` passed on macOS with 23 routine tests, both debug builds and staged documentation checks. Three opt-in hardware tests were skipped for this documentation change.
 - 2026-12-13 · Follow-up to e0cbe7f. Reviewed both directory guides. Kept the version and local triggers in [docs/AGENTS.md](AGENTS.md), moved detail rules to the [writing guide](writing.md) and extended Markdown link checks to guides at any depth.
 - In a temporary repository, a staged `modules/audio/clip/AGENTS.md` linking to a missing sibling previously passed. The checker now reports the missing file, passes once the target is staged and reports a subsequent deletion. Root and nested links, unstaged edits, symlinks and repeat previews were checked. `./scripts/check` passed with 23 routine tests and both builds. The three opt-in hardware tests were outside scope.
+
+## T-008 Preserve next steps across sessions
+
+- Status **Completed**
+- 2026-12-13 · Started from clean main at 04d61b1. Replaced the stage summary with a single [handoff](#next-steps) and separated proposed product work from confirmed actions. See the [session workflow](task-workflow.md#task-records-and-closeout).
+- Checked the entry link, task anchors, source paths and evidence without relying on chat history. The task parser distinguished an unfinished action from a completed task with only recommendations in temporary repositories. Earlier task records stayed intact. `./scripts/check` passed on macOS with 23 routine tests, both builds and documentation checks. Three opt-in hardware tests were outside scope.

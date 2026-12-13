@@ -19,6 +19,15 @@ Write project documentation and updates in English, including task entries, veri
 
 ## Task records and closeout
 
+### Session handoff
+
+- When starting or resuming, read **Next Steps** in [progress](progress.md). Check the request, branch, working tree, recent commits and linked evidence. Continue the first unfinished, confirmed action under its existing task ID. Reuse valid results.
+- If only suggestions remain, explain the leading option and resolve any material choice. A general request to continue preserves existing scope. Recommendations and past one-time approvals grant no new permissions.
+- Before pausing, when priorities change and at each round's close, refresh that single summary in place. Show the stage, confirmed next action, ranked suggestions and reasons, blockers or decisions needed, task and file links, and verified results with remaining gaps. Make unknowns and empty fields explicit. Omit private details.
+- Retire obsolete or finished actions from the summary. Preserve parallel work and historical evidence in the task records. Skip unchanged summaries.
+
+### Task history
+
 - Give each task a stable ID such as `T-001` and a section in [the task index](progress.md). Record each round of actual changes, the verification performed and its results, and any remaining checks or work. Link retained evidence when available. Reuse the original ID when following up on a task, including in a new chat.
 - Put one status line at the top of the task section. Use `- Status **In progress** — <next step>` during work and `- Status **Pending closeout** — <remaining step>` when handing back with work, verification, or a local commit still pending. Reopen a completed task under its original ID when further work continues that task.
 - Use `- Status **Completed**` when the agreed deliverables are ready, required checks have passed, and the task's changes and record are committed locally. The completion status can go in that same commit. Confirm that the commit landed before reporting completion.
@@ -48,7 +57,7 @@ Write project documentation and updates in English, including task entries, veri
 
 ## Document and experiment checks
 
-Read the [documentation guide](AGENTS.md) before writing. Use the [detail format](writing.md#detail-files) for new task records such as TASK-023. Existing undated files remain valid. Keep substantive changes and verification in the entry body. Resume using the current stage, known evidence and next action in [progress](progress.md).
+Read the [documentation guide](AGENTS.md) before writing. Use the [detail format](writing.md#detail-files) for new task records such as TASK-023. Existing undated files remain valid. Keep substantive changes and verification in the entry body.
 
 Keep experimental code and data outside every Git repository, including ignored directories. Store only text reports in prototypes. Review staged paths and content before every commit. If installed, run `python3 .codex/check_workflow_docs.py --staged` from the project root and fix issues in the intended change before committing. This supplements manual inspection. Do not stage unrelated work or copy experimental code into application sources.
 

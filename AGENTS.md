@@ -2,7 +2,7 @@
 
 macOS and iOS companion for Sony headphones. Separate system detection from verified control. Never show previews as device state.
 
-- Start or resume in [progress](docs/progress.md). Check the branch and working tree.
+- Start or resume with [Next Steps](docs/progress.md#next-steps). Check the branch and working tree.
 - Find scope, decisions, UI and device guidance in the [index](docs/README.md). Verify against [acceptance criteria](docs/project-prompt.md).
 - For tasks, verification and commits, follow the [task workflow](docs/task-workflow.md). Run `./scripts/check` and record results in progress.
 - Before writing docs, read [documentation rules](docs/AGENTS.md). Use English for docs and commits.
