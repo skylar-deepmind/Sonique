@@ -4,6 +4,7 @@
 
   enum PhoneReadFailure: Error, Equatable {
     case identity, session, lostAccessory, stream, notSent, finalAck
+    case silence, acknowledged, incomplete, otherFrames
     case noReply(Int)
     case invalidReply(Int)
     case changed
@@ -16,7 +17,10 @@
       case .stream: "音效通信中断，请重试。"
       case .notSent: "已打开音效服务，但查询未能发出。"
       case .finalAck: "未能完成最后确认，请重试。"
-      case .noReply(0): "已提交查询，未收到有效回复。"
+      case .silence: "已提交查询，未收到任何数据。"
+      case .acknowledged: "只收到通信确认，未收到版本回复。"
+      case .incomplete: "收到数据，但未能读出完整回复。"
+      case .otherFrames: "收到其他消息，未收到版本回复。"
       case .noReply(let count): "读取超时，已核对 \(count)/7 项。"
       case .invalidReply(let count): "耳机回复未通过校验，已核对 \(count)/7 项。"
       case .changed: "读取时音效状态不一致，请重试。"
@@ -30,13 +34,22 @@
     private let query: @MainActor (String) async throws -> Mode
     private var binding: String?
     @ObservationIgnored private var request: Task<Void, Never>?
+    private var launchReadPending: Bool
 
     init(
+      readOnLaunch: Bool = false,
       route: @escaping @MainActor () -> String?,
       query: @escaping @MainActor (String) async throws -> Mode
     ) {
       self.route = route
       self.query = query
+      launchReadPending = readOnLaunch
+    }
+
+    func readOnFirstActivation() {
+      guard launchReadPending else { return }
+      launchReadPending = false
+      read(report: true)
     }
 
     func refresh(active: Bool) {
@@ -48,8 +61,13 @@
       status = .idle
     }
 
-    func read() {
+    private func reportLaunch(_ text: String) {
+      try? FileHandle.standardOutput.write(contentsOf: Data("Sonique mode: \(text)\n".utf8))
+    }
+
+    func read(report: Bool = false) {
       guard let binding, binding == route() else {
+        if report { reportLaunch("no current route") }
         refresh(active: false)
         return
       }
@@ -72,6 +90,13 @@
         guard let self, !Task.isCancelled else { return }
         self.request = nil
         self.status = self.route() == binding ? result : .idle
+        if report {
+          switch self.status {
+          case .readOnly(let mode): self.reportLaunch(mode.rawValue)
+          case .failure(let message): self.reportLaunch(message)
+          default: self.reportLaunch("expired")
+          }
+        }
       }
     }
 
@@ -100,6 +125,9 @@
     private var outbound: [UInt8]
     private var requestRemaining: Int
     private(set) var replies = 0
+    private var receivedBytes = false
+    private var receivedAck = false
+    private var receivedOther = false
 
     init() {
       outbound = query.request.encoded
@@ -111,13 +139,22 @@
     var timeout: PhoneReadFailure {
       if query.reading != nil { return .finalAck }
       if requestRemaining > 0 && replies == 0 { return .notSent }
-      return .noReply(replies)
+      if replies > 0 { return .noReply(replies) }
+      if receivedOther { return .otherFrames }
+      if receivedAck { return .acknowledged }
+      return receivedBytes ? .incomplete : .silence
     }
 
     mutating func receive(_ bytes: ArraySlice<UInt8>) throws {
+      if !bytes.isEmpty { receivedBytes = true }
       for byte in bytes {
         guard let frame = try decoder.append(byte) else { continue }
         guard query.reading == nil else { throw ClipFailure.inconsistent }
+        if frame.table == 1 && frame.payload.isEmpty {
+          receivedAck = true
+        } else {
+          receivedOther = true
+        }
         var candidate = query
         let response = try candidate.receive(frame)
         outbound += response.flatMap(\.encoded)

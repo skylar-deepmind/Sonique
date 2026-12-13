@@ -27,7 +27,9 @@ In a local Debug build, tap **读取耳机音效** while Clip is the current out
 
 If audio works but the mode is unavailable, tap **重新读取音效**. If Clip is also connected to another device, you can try disconnecting it there first. A [right-ear-only trial](docs/prototypes/2026-12-13-T-006-iphone-accessory.md) succeeded with the Mac disconnected. The cause of earlier timeouts remains unknown.
 
-Build 3 distinguishes a missing service from a query that received no valid reply. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+An unsuccessful query can report silence, incomplete input, a transport acknowledgement or other messages. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+
+For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 
 ## Run locally
 

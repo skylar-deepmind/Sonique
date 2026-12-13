@@ -65,7 +65,10 @@ struct SoniqueApp: App {
     @State private var state = ClipState()
     @State private var details = PhoneReader()
     #if DEBUG
+      private static let modeFirst = ProcessInfo.processInfo.arguments.contains(
+        "-SoniqueReadModeOnce")
       @State private var modes = PhoneModeReader(
+        readOnLaunch: PhonePanel.modeFirst,
         route: SystemAudio.currentClipID, query: PhoneModeChannel.read)
     #endif
     @Environment(\.scenePhase) private var phase
@@ -88,13 +91,22 @@ struct SoniqueApp: App {
         }.background(Panel.backdrop.ignoresSafeArea()).scrollBounceBehavior(.basedOnSize)
       }
       .task { await SystemAudio.observe(refresh) }
-      .onChange(of: phase) { _, new in
+      .onChange(of: phase, initial: startImmediately) { _, new in
         if new == .active { refresh() }
         if new == .background { details.update(current: false) }
         #if DEBUG
+          if new == .active { modes.readOnFirstActivation() }
           if new != .active { modes.refresh(active: false) }
         #endif
       }
+    }
+
+    private var startImmediately: Bool {
+      #if DEBUG
+        Self.modeFirst
+      #else
+        false
+      #endif
     }
 
     private var modeAction: Panel.PhoneModeAction? {
@@ -115,6 +127,7 @@ struct SoniqueApp: App {
       state.refresh(using: SystemAudio.read)
       #if DEBUG
         modes.refresh(active: phase == .active && state.detection == .current)
+        if Self.modeFirst && state.detection == .current { return }
       #endif
       details.update(current: phase != .background && state.detection == .current)
     }

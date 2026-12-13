@@ -52,7 +52,7 @@
     streams.open()
     #expect(streams.timeout == .notSent)
     streams.stream(output, handle: .hasSpaceAvailable)
-    #expect(streams.timeout == .noReply(0))
+    #expect(streams.timeout == .silence)
     #expect(input.hasBytesAvailable)
     streams.stream(input, handle: .hasBytesAvailable)
     #expect(streams.timeout == .noReply(1))
@@ -91,7 +91,7 @@
   @Test @MainActor func phoneShowsFailureStageWithoutSelectingAMode() async {
     for reason in [
       PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
-      .noReply(0), .noReply(3), .invalidReply(5), .changed,
+      .silence, .acknowledged, .incomplete, .otherFrames, .noReply(3), .invalidReply(5), .changed,
     ] {
       let reader = PhoneModeReader(route: { "clip" }, query: { _ in throw reason })
       reader.refresh(active: true)
@@ -100,6 +100,60 @@
       #expect(reader.status == .failure(reason.message))
       #expect(reader.status.confirmed == nil)
     }
+  }
+
+  @Test func phoneDistinguishesSilencePartialInputAcksAndUnrelatedMessages() throws {
+    var exchange = PhoneModeExchange()
+    try exchange.flush { $0.count }
+    #expect(exchange.timeout == .silence)
+    let ack = MDRFrame(table: 1, sequence: 1, payload: []).encoded
+    try exchange.receive(ack.prefix(2))
+    #expect(exchange.timeout == .incomplete)
+    try exchange.receive(ack.dropFirst(2))
+    #expect(exchange.timeout == .acknowledged)
+    try exchange.receive(MDRFrame(table: 14, sequence: 0, payload: [1]).encoded[...])
+    #expect(exchange.timeout == .otherFrames)
+    #expect(exchange.replies == 0)
+    #expect(exchange.mode == nil)
+    try exchange.receive(reply([1, 0, 3, 0, 0, 0]))
+    #expect(exchange.timeout == .noReply(1))
+  }
+
+  @Test @MainActor func phoneLaunchReadIsOptInAndCannotReplayOnForeground() async {
+    for enabled in [false, true] {
+      var attempts = 0
+      let reader = PhoneModeReader(
+        readOnLaunch: enabled, route: { "clip" },
+        query: { _ in
+          attempts += 1
+          return .voice
+        })
+      for _ in 0..<3 {
+        reader.refresh(active: true)
+        reader.readOnFirstActivation()
+        await reader.waitUntilIdle()
+        reader.refresh(active: false)
+      }
+      #expect(attempts == (enabled ? 1 : 0))
+      reader.refresh(active: true)
+      reader.read()
+      await reader.waitUntilIdle()
+      #expect(reader.status == .readOnly(.voice))
+    }
+  }
+
+  @Test @MainActor func phoneLaunchWithoutRouteDoesNotReadALaterDevice() async {
+    let reader = PhoneModeReader(
+      readOnLaunch: true, route: { "clip" },
+      query: { _ in
+        Issue.record("Unexpected deferred query")
+        return .background
+      })
+    reader.readOnFirstActivation()
+    reader.refresh(active: true)
+    reader.readOnFirstActivation()
+    await reader.waitUntilIdle()
+    #expect(reader.status == .idle)
   }
 
   @Test(arguments: Mode.allCases)
