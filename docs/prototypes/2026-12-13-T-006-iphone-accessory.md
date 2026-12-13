@@ -62,4 +62,12 @@ The first attempt did not establish whether the stream accepted the initial quer
 
 Inconclusive for right-only support. [Sony's single-unit guide](https://helpguide.sony.net/mdr/2999/v1/en/contents/F011_Using_only_one_headset_unit.html) describes audio and tap behavior, not protocol availability. Two failures at different stages do not isolate the wearing condition or explain Sound Connect behavior. Never substitute the earlier Standard result for an unavailable read.
 
-Retain the diagnostic build outside Git. With separate approval, compare both earbuds, right only, then both again using the same installation and one bounded read per condition. Start each read only after the user confirms the condition and the Clip route is present. If neither two-ear control succeeds, investigate session availability before attributing failure to right-only use.
+### Fifth authorized launch · Left earbud only
+
+The user confirmed left-only use. The same signed diagnostic build used for the second right-only attempt matched Clip audio at 16 ms. No connected accessory offering the required protocol appeared before the discovery timeout at 10.13 seconds. No session opened and no mode query was sent. The later console timeout was separate. The original Sonique 0.1 installation was restored and verified. No settings, pairing or audio route changes were requested.
+
+Both single-ear attempts with this build stopped at discovery. That does not establish a left-side advantage or a requirement to wear both earbuds. The earlier successful two-ear read used the build without stream diagnostics.
+
+### Next comparison
+
+Retain the diagnostic build outside Git. With separate approval, first repeat the two-ear control with this exact build. If discovery also fails with both earbuds, investigate protocol visibility before changing the query or drawing conclusions about earbud choice. If the read succeeds, compare single-ear and two-ear launches without reinstalling between conditions. Start each bounded read only after the user confirms the condition and the Clip route is present.
