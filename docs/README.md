@@ -13,3 +13,4 @@
 - [iPhone service discovery](prototypes/2026-12-13-T-006-iphone-services.md) separates verified information reads from the open mode transport question.
 - [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) records right-only readback, notification timing and the limits of the single-host comparison.
 - [iPhone stream readiness](prototypes/2026-12-13-T-006-stream-readiness.md) compares public client behavior and tests the order of the first read and stream opening.
+- [Two-ear response comparison](prototypes/2026-12-13-T-009-two-ear-response.md) separates startup timing, unsolicited mode notifications and verified readback.
