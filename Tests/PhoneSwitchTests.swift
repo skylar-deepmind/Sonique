@@ -1,0 +1,274 @@
+#if DEBUG
+  import Foundation
+  import Testing
+  @testable import SoniqueKit
+
+  private func snapshot(_ mode: Mode, firmware: String = "2.0.3", distance: UInt8 = 2, id: Int = 5)
+    -> PhoneModeSnapshot
+  {
+    PhoneModeSnapshot(
+      reading: ClipReading(firmware: firmware, mode: mode, distance: distance),
+      connectionID: id, reopened: false)
+  }
+
+  private func sample(_ value: PhoneModeSnapshot) -> [MDRFrame] {
+    let firmware = Array(value.reading.firmware.utf8)
+    let mode = value.reading.mode
+    let payloads: [[UInt8]] = [
+      [1, 0, 3, 0, 0, 0], [5, 1, 13] + Array("LinkBuds Clip".utf8),
+      [5, 2, UInt8(firmware.count)] + firmware, [7, 0, 4, 0xe6, 0, 0xeb, 0, 0xe8, 0, 0xe9, 0],
+      [0xe7, 9, mode == .background ? 0 : 1, value.reading.distance],
+      [0xe7, 6, mode == .voice ? 0 : 1], [0xe7, 7, mode == .leakage ? 0 : 1],
+    ]
+    return payloads.enumerated().map {
+      MDRFrame(table: 12, sequence: UInt8($0.offset % 2), payload: $0.element)
+    }
+  }
+
+  private func drain(_ exchange: inout PhoneModeExchange) throws -> [MDRFrame] {
+    var decoder = MDRFrame.Decoder()
+    var bytes: [UInt8] = []
+    try exchange.flush {
+      bytes.append($0[0])
+      return 1
+    }
+    return try bytes.compactMap { try decoder.append($0) }.filter { $0.table == 12 }
+  }
+
+  private func receive(_ value: PhoneModeSnapshot, into session: inout PhoneModeExchange) throws {
+    for frame in sample(value) {
+      let request = try #require(try drain(&session).first)
+      #expect(request.payload.first != 0xe8)
+      try session.receive(frame.encoded.prefix(3))
+      try session.receive(frame.encoded.dropFirst(3))
+    }
+  }
+
+  private func acknowledge(_ command: MDRFrame, in session: inout PhoneModeExchange) throws {
+    let ack = MDRFrame(table: 1, sequence: command.sequence ^ 1, payload: [])
+    try session.receive(ack.encoded[...])
+  }
+
+  @Test(arguments: Mode.allCases, Mode.allCases)
+  @MainActor func phoneSwitchNeedsFreshReadAndFullReadback(from: Mode, to: Mode) throws {
+    let baseline = snapshot(from)
+    var session = PhoneModeExchange(change: PhoneModeChange(previous: baseline, target: to))
+    try receive(baseline, into: &session)
+    let codes: [Mode: UInt8] = [.voice: 6, .leakage: 7, .background: 9]
+    if from != to {
+      for (mode, enabled) in [(from, false), (to, true)] where mode != .standard {
+        let sent = try drain(&session)
+        let code = try #require(codes[mode])
+        let command = try #require(sent.first)
+        #expect(sent.count == 1)
+        #expect(
+          command.payload == [0xe8, code, enabled ? 0 : 1] + (mode == .background ? [2] : []))
+        #expect(session.reading == nil)
+        try acknowledge(command, in: &session)
+      }
+      #expect(session.timeout == .unconfirmed)
+      #expect(session.beginReadback(at: .now) == false)
+      let notice = MDRFrame(table: 12, sequence: 1, payload: [0xe9, 6, 0])
+      try session.receive(notice.encoded[...])
+      #expect(try drain(&session).isEmpty)
+      #expect(session.reading == nil)
+      #expect(session.beginReadback(at: .now.advanced(by: .seconds(1))) == true)
+      #expect(session.beginReadback(at: .now.advanced(by: .seconds(2))) == false)
+      try receive(snapshot(to), into: &session)
+    }
+    #expect(session.reading == nil)
+    #expect(try drain(&session).isEmpty)
+    #expect(session.reading == snapshot(to).reading)
+  }
+
+  @Test @MainActor func phoneSwitchRejectsStaleReadAndWrongVerification() throws {
+    let baseline = snapshot(.standard)
+    let change = PhoneModeChange(previous: baseline, target: .background)
+    for stale in [
+      snapshot(.voice), snapshot(.standard, distance: 1), snapshot(.standard, firmware: "2.0.4"),
+    ] {
+      var session = PhoneModeExchange(change: change)
+      #expect(throws: ClipFailure.inconsistent) { try receive(stale, into: &session) }
+      #expect(try drain(&session).isEmpty)
+    }
+    for invalid in [
+      snapshot(.standard), snapshot(.background, distance: 1),
+      snapshot(.background, firmware: "2.0.4"),
+    ] {
+      var session = PhoneModeExchange(change: change)
+      try receive(baseline, into: &session)
+      let command = try #require(try drain(&session).first)
+      try acknowledge(command, in: &session)
+      #expect(session.beginReadback(at: .now.advanced(by: .seconds(1))) == true)
+      #expect(throws: ClipFailure.inconsistent) { try receive(invalid, into: &session) }
+      #expect(session.reading == nil)
+      #expect(try drain(&session).isEmpty)
+    }
+  }
+
+  @Test @MainActor func phoneSwitchRejectsAckBeforeCommandSubmission() throws {
+    let change = PhoneModeChange(previous: snapshot(.voice), target: .background)
+    var session = PhoneModeExchange(change: change)
+    try receive(change.previous, into: &session)
+    try session.flush { $0.count - 1 }
+    let premature = MDRFrame(table: 1, sequence: 0, payload: [])
+    #expect(throws: ClipFailure.inconsistent) { try session.receive(premature.encoded[...]) }
+    #expect(session.beginReadback(at: .now.advanced(by: .seconds(1))) == false)
+    #expect(session.reading == nil)
+  }
+
+  @Test @MainActor func phoneSwitchLeavesTimeForReadbackEvenWhenOutputStalls() throws {
+    let change = PhoneModeChange(previous: snapshot(.voice), target: .background)
+    var session = PhoneModeExchange(change: change)
+    try receive(change.previous, into: &session)
+    let ack = MDRFrame(table: 1, sequence: 1, payload: []).encoded
+    var sent: [UInt8] = []
+    try session.flush {
+      guard sent.isEmpty else { return 0 }
+      sent += $0.prefix(ack.count)
+      return sent.count
+    }
+    #expect(sent == ack)
+    #expect(throws: PhoneReadFailure.tooLate) {
+      try session.flush(deadline: .now.advanced(by: .seconds(2))) {
+        Issue.record("No setting command should leave the queue")
+        return $0.count
+      }
+    }
+  }
+
+  @Test @MainActor func phoneSwitchUsesOneStreamPairThroughVerification() throws {
+    let change = PhoneModeChange(previous: snapshot(.standard), target: .background)
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)), change: change)
+    defer { attempt.close() }
+    let session = try SessionFixture(change: change)
+    _ = try attempt.poll(at: start, connectionID: 5) { session.streams }
+    session.ready()
+    func tick(_ seconds: Int) throws -> ClipReading? {
+      try attempt.poll(at: start.advanced(by: .seconds(seconds)), connectionID: 5) {
+        throw PhoneReadFailure.session
+      }
+    }
+    for reply in sample(change.previous) { try session.deliver(reply.encoded) }
+    try session.deliver(MDRFrame(table: 1, sequence: 0, payload: []).encoded)
+    #expect(try tick(0) == nil)
+    #expect(try tick(1) == nil)
+    for reply in sample(snapshot(.background)) { try session.deliver(reply.encoded) }
+    #expect(try tick(2) == snapshot(.background).reading)
+    var decoder = MDRFrame.Decoder()
+    let frames = try #require(session.sent).compactMap { try decoder.append($0) }
+    #expect(frames.filter { $0.payload.first == 0xe8 }.map(\.payload) == [[0xe8, 9, 0, 2]])
+    #expect(frames.filter { $0.payload == [0, 0] }.count == 2)
+    #expect(!attempt.reopened)
+  }
+
+  @Test @MainActor func phoneSwitchNeverReopensOrFollowsAnotherAccessory() throws {
+    let change = PhoneModeChange(previous: snapshot(.voice), target: .leakage)
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)), change: change)
+    defer { attempt.close() }
+    let session = try SessionFixture(change: change)
+    _ = try attempt.poll(at: start, connectionID: 5) { session.streams }
+    session.ready()
+    for offset in [4, 5, 9] {
+      _ = try attempt.poll(at: start.advanced(by: .seconds(offset)), connectionID: 5) {
+        throw PhoneReadFailure.session
+      }
+    }
+    #expect(!attempt.reopened && session.sent == Data(ClipQuery().request.encoded))
+    for id in [nil, 6] as [Int?] {
+      #expect(throws: PhoneReadFailure.lostAccessory) {
+        try attempt.poll(at: start.advanced(by: .seconds(9)), connectionID: id) {
+          throw PhoneReadFailure.session
+        }
+      }
+    }
+  }
+
+  @Test @MainActor func phoneSwitchRequiresTapAndNeverQueuesASecondTarget() async {
+    var targets: [Mode?] = []
+    let reader = PhoneModeReader(
+      readOnLaunch: true, route: { "route" },
+      query: { _, change in
+        targets.append(change?.target)
+        if change?.target == .voice { throw ClipFailure.writeTimeout }
+        return snapshot(change?.target ?? .standard)
+      })
+    reader.refresh(active: true)
+    reader.select(.voice)
+    reader.readOnFirstActivation()
+    reader.select(.leakage)
+    await reader.waitUntilIdle()
+    #expect(reader.status == .result(.standard))
+    reader.select(.standard)
+    reader.select(.background)
+    reader.read()
+    reader.select(.leakage)
+    #expect(reader.status == .switching(.background))
+    #expect(reader.status.confirmed == nil && !reader.status.canChange)
+    await reader.waitUntilIdle()
+    #expect(reader.status == .result(.background))
+    reader.select(.voice)
+    await reader.waitUntilIdle()
+    #expect(reader.status == .failure(PhoneReadFailure.unconfirmed.message))
+    reader.select(.leakage)
+    reader.refresh(active: false)
+    reader.refresh(active: true)
+    reader.readOnFirstActivation()
+    await reader.waitUntilIdle()
+    #expect(targets == [nil, .background, .voice])
+    #expect(reader.status == .idle)
+  }
+
+  @Test @MainActor func phoneSwitchDropsLateSuccessOnDeactivation() async throws {
+    var pending: CheckedContinuation<PhoneModeSnapshot, Never>?
+    var operation: PhoneModeChange?
+    let reader = PhoneModeReader(
+      route: { "route" },
+      query: { _, change in
+        guard let change else { return snapshot(.voice) }
+        operation = change
+        return await withCheckedContinuation { pending = $0 }
+      })
+    reader.refresh(active: true)
+    reader.read()
+    await reader.waitUntilIdle()
+    reader.select(.background)
+    for _ in 0..<100 where pending == nil { await Task.yield() }
+    let waiting = try #require(pending)
+    reader.refresh(active: false)
+    reader.refresh(active: true)
+    #expect(operation?.cancelled == true)
+    waiting.resume(returning: snapshot(.background))
+    await Task.yield()
+    #expect(reader.status == .idle)
+  }
+
+  @Test @MainActor func phoneSwitchBlocksUnknownFirmwareAndMismatchedResults() async {
+    for returned in [
+      snapshot(.voice, id: 6), snapshot(.voice, firmware: "2.0.4"), snapshot(.voice, distance: 0),
+      snapshot(.leakage),
+    ] {
+      var requests = 0
+      let reader = PhoneModeReader(
+        route: { "route" },
+        query: { _, change in
+          requests += 1
+          if requests == 1 { return snapshot(.background, firmware: "2.0.4") }
+          return change == nil ? snapshot(.background) : returned
+        })
+      reader.refresh(active: true)
+      reader.read()
+      await reader.waitUntilIdle()
+      reader.select(.voice)
+      #expect(reader.status == .readOnly(.background))
+      reader.read()
+      await reader.waitUntilIdle()
+      reader.select(.voice)
+      await reader.waitUntilIdle()
+      #expect(reader.status == .failure(PhoneReadFailure.unconfirmed.message))
+      #expect(requests == 3)
+    }
+  }
+#endif

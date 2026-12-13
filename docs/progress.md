@@ -4,12 +4,12 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — Mac supports four Clip modes. Installed iPhone Debug 0.1 (7) read Standard once in 1.843 seconds with only the right earbud in use. Local build 8 rechecks late service availability. Phone controls remain previews.
-- **Confirmed next action** — None pending for this round of [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service). Leave build 7 installed. Defer further forced comparisons and visual refinements. [Future ideas](intent.md#ideas-for-later-evaluation--2026-12-13) are unranked.
-- **Recommendations** — First use ordinary manual reads to assess the right-only use case. Then check foreground return for stale state. Count first-session reads and successful recovery separately. No Sound Connect comparison required.
-- **Blockers and decisions needed** — Neither pickup order nor multipoint interference is established. Further installations and physical trials require approval. Review manufacturer access before distribution.
-- **Resume here** — Follow [EXP-004](prototypes/2026-12-13-T-006-stream-readiness.md) and [A9](project-prompt.md#acceptance-criteria). Check the [reader](../Sources/PhoneModeReader.swift) and [accessory session](../Sources/PhoneModeChannel.swift) against [ADR-001](decisions/2026-12-13-T-001-routing.md).
-- **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
+- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) adds real mode controls to local iPhone Debug 0.1 (9) for Clip 2.0.3. The signed build has passed local checks. Installed build 7 previously read Standard once with the right earbud. Release retains preview tiles.
+- **Confirmed next action** — Verify one user-selected change from a supported right-only read on iPhone. Await approval for installation and user participation. Keep launch read-only. No automatic change, retry or restoration.
+- **Recommendations** — Check actual readback before testing other modes. Observe manual and foreground recovery in ordinary use for [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service). Follow the [agreed order](intent.md#ideas-for-later-evaluation--2026-12-13) for later work.
+- **Blockers and decisions needed** — Hardware switching and interrupted changes remain unverified on iPhone. Review manufacturer access before distribution. No dependence on Sound Connect.
+- **Resume here** — See [A6 and A9](project-prompt.md#acceptance-criteria), [ACT-007](design/2026-12-13-T-001-clip.md), [ADR-001](decisions/2026-12-13-T-001-routing.md), [reader](../Sources/PhoneModeReader.swift) and [session](../Sources/PhoneModeChannel.swift).
+- **Verification** — A1–A5 complete. Mac verified all four modes on 2.0.3. Signed iPhone build 9 covers all 16 simulated pairs, including unchanged selections. No physical change or reliability claim yet.
 
 ## T-002 Prepare the public repository
 
@@ -114,3 +114,10 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - Status **Completed**
 - 2026-12-13 · Started from clean main at 04d61b1. Replaced the stage summary with a single [handoff](#next-steps) and separated proposed product work from confirmed actions. See the [session workflow](task-workflow.md#task-records-and-closeout).
 - Checked the entry link, task anchors, source paths and evidence without relying on chat history. The task parser distinguished an unfinished action from a completed task with only recommendations in temporary repositories. Earlier task records stayed intact. `./scripts/check` passed on macOS with 23 routine tests, both builds and documentation checks. Three opt-in hardware tests were outside scope.
+
+## T-009 Switch and verify listening modes on iPhone
+
+- Status **In progress** — Signed build 9 ready for a user-assisted physical trial. Verify one actual change and readback.
+- 2026-12-13 · Started from clean main at a006961. [Q-003](decisions.md) prioritizes actual switching. Reused the Mac transaction for iPhone Debug with a fresh baseline, bound route and accessory, one 10-second session, a three-second minimum remaining before the first setting command, and full readback after settling. [ACT-007](design/2026-12-13-T-001-clip.md) replaces Debug preview tiles. Release retains previews.
+- `./scripts/check` passed on macOS with 60 routine tests, Swift lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. [Switch tests](../Tests/PhoneSwitchTests.swift) cover all 16 mode pairs, partial sends, premature acknowledgements, stale state, firmware, identity, distance, timeout, double taps, foreground loss, no replay and a complete in-memory stream exchange.
+- Inspected rendered connected, switching, failure and read-only states. An isolated iPhone 16 Simulator on iOS 18.6 showed disabled choices with no Clip at normal and accessibility sizes. Verified signed Debug 0.1 (9) includes the mode transaction and protocol. Release on Simulator excludes the transport, declaration and transaction. No iPhone installation or hardware switching during local checks.

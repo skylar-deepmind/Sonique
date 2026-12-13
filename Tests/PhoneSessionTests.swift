@@ -3,19 +3,20 @@
   import Testing
   @testable import SoniqueKit
 
-  @MainActor private final class SessionFixture {
+  @MainActor final class SessionFixture {
     let input: InputStream
     let output = OutputStream.toMemory()
     let streams: PhoneModeStreams
     private let sender: OutputStream
 
-    init() throws {
+    init(change: PhoneModeChange? = nil) throws {
       var source: InputStream?
       var sink: OutputStream?
       Stream.getBoundStreams(withBufferSize: 4096, inputStream: &source, outputStream: &sink)
       input = try #require(source)
       sender = try #require(sink)
-      streams = PhoneModeStreams(input: input, output: output, validate: {}, wake: {})
+      streams = PhoneModeStreams(
+        input: input, output: output, change: change, validate: {}, wake: {})
       sender.open()
     }
 
@@ -100,7 +101,7 @@
     let first = try SessionFixture()
     let second = try SessionFixture()
     var opened = 0
-    func tick(_ time: ContinuousClock.Instant) throws -> Mode? {
+    func tick(_ time: ContinuousClock.Instant) throws -> ClipReading? {
       try attempt.poll(at: time, connectionID: 1) {
         opened += 1
         return opened == 1 ? first.streams : second.streams
@@ -132,7 +133,7 @@
       #expect(try tick(fresh) == nil)
       try second.deliver(MDRFrame(table: 12, sequence: UInt8(index % 2), payload: payload).encoded)
     }
-    #expect(try tick(fresh) == .voice)
+    #expect(try tick(fresh)?.mode == .voice)
     #expect(opened == 2)
   }
 

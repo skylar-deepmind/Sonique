@@ -11,6 +11,9 @@
     let mobileCases: [(PanelLayout, String, HeadsetRead?)] = [
       (.grid, "phone", nil),
       (.grid, "phone-read", .readOnly(.voice)),
+      (.grid, "phone-live", .result(.background)),
+      (.list, "phone-switch", .switching(.leakage)),
+      (.grid, "phone-unconfirmed", .failure("未能确认切换，耳机音效可能已变化。请重新读取。")),
       (.list, "phone-large", .loading),
       (.compact, "phone-retry", .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")),
     ]

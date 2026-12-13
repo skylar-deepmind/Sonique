@@ -32,4 +32,8 @@
 - Q-003 · 2026-12-13 clarification. Continue [T-006](progress.md#t-006-check-whether-clip-exposes-an-iphone-compatible-service) independently. A working Sound Connect session is optional comparison evidence. It must never gate Sonique development, verification or normal operation.
 - [ADR-001](decisions/2026-12-13-T-001-routing.md) and [ACT-006](design/2026-12-13-T-001-clip.md) · After a successful right-only trial, local iPhone Debug builds can query the mode through External Accessory. Release and preview controls remain unchanged.
 - D-004 · The owner requests synchronization with the public GitHub main branch after each completed round once the outgoing changes pass tests, sanitization and privacy review. Revisit if publication instructions change or upstream diverges. No force pushes or unrelated refs.
+
+## T-009 · 2026-12-13
+
+- Q-003 · Prioritize real iPhone mode switching, then background effects, runtime analysis, mixing and finally design refinements. [ACT-007](design/2026-12-13-T-001-clip.md) supersedes the preview constraint for local iPhone Debug builds. [ADR-001](decisions/2026-12-13-T-001-routing.md) limits writes to a verified Clip on 2.0.3 following a tap. Device trials need user participation. Release remains unchanged.
 - [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.

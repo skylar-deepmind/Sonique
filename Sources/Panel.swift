@@ -100,7 +100,7 @@ struct Panel: View {
             .background(.white.opacity(0.9), in: Capsule())
         }
         .accessibilityHint("读取耳机电量和固件版本")
-        .padding(.top, 12).disabled(phoneStatus == .reading)
+        .padding(.top, 12).disabled(phoneStatus == .reading || phoneMode?.status.pending == true)
         if case .unavailable(let reason) = phoneStatus {
           Text(reason).font(.footnote).foregroundStyle(muted).multilineTextAlignment(.center)
             .padding(.top, 6)
@@ -201,8 +201,11 @@ struct Panel: View {
     }
   }
 
+  private var previewOnly: Bool { readMode == nil && phoneMode == nil }
+  private var headset: HeadsetRead { phoneMode?.status ?? state.headset }
+
   private var previewTitle: some View {
-    Text(readMode == nil ? "音效预览" : "耳机音效").font(.headline).accessibilityAddTraits(.isHeader)
+    Text(previewOnly ? "音效预览" : "耳机音效").font(.headline).accessibilityAddTraits(.isHeader)
   }
 
   private var previewNotice: some View {
@@ -210,9 +213,9 @@ struct Panel: View {
   }
 
   private var modeHint: String {
-    guard readMode != nil else { return "仅演示操作，不改变耳机音效" }
+    guard !previewOnly else { return "仅演示操作，不改变耳机音效" }
     if state.detection != .available && state.detection != .current { return "请先连接耳机" }
-    switch state.headset {
+    switch headset {
     case .result: return "点按即可切换"
     case .switching: return "正在确认耳机设置"
     case .readOnly: return "当前固件仅支持读取"
@@ -221,7 +224,7 @@ struct Panel: View {
   }
 
   private func tile(_ mode: Mode) -> some View {
-    let selected = (readMode == nil ? state.preview : state.headset.confirmed) == mode
+    let selected = (previewOnly ? state.preview : headset.confirmed) == mode
     let layoutAxis =
       layout == .list
       ? AnyLayout(HStackLayout(spacing: 16))
@@ -253,9 +256,9 @@ struct Panel: View {
         }
       }
     }
-    .disabled(readMode != nil && !state.headset.canChange)
-    .opacity(readMode != nil && state.headset.confirmed == nil ? 0.62 : 1)
-    .accessibilityLabel(readMode == nil ? mode.rawValue + "，操作预览" : mode.rawValue)
+    .disabled(!previewOnly && (!headset.canChange || (phoneMode != nil && selected)))
+    .opacity(!previewOnly && headset.confirmed == nil ? 0.62 : 1)
+    .accessibilityLabel(previewOnly ? mode.rawValue + "，操作预览" : mode.rawValue)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

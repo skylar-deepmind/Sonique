@@ -5,7 +5,7 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 | Platform | Available now |
 | --- | --- |
 | macOS 14+ | Detect available and current outputs. Read and change modes on a verified Clip running firmware 2.0.3. |
-| iOS 17+ | Read battery and firmware for the current Clip output. Local Debug builds can also read the listening mode. The four tiles remain previews. |
+| iOS 17+ | Read battery and firmware. Local Debug build 9 adds experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
 
 ## Use on Mac
 
@@ -23,13 +23,15 @@ Click the waveform in the Mac menu bar to use the same four controls while the m
 
 Select LinkBuds Clip as the audio output, then tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
 
-In a local Debug build, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. Tap the result to read again. Leaving the app or changing outputs clears the result. The four tiles under **音效预览** only change the preview.
+In local Debug build 9, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. After a verified read on firmware 2.0.3, tap a different tile under **耳机音效** to change the headset. Other firmware stays read-only. Release retains the local **音效预览**.
+
+Each tap on a new mode starts a separate session on the same accessory and rechecks the previous settings. Sonique preserves the background distance and checks the result on the headset before showing a checkmark. A change has its own 10-second limit and never retries automatically. If interrupted, the headset may already have changed. Tap **重新读取音效** before choosing again. Leaving the foreground or changing outputs clears the selection. Physical iPhone switching still needs verification.
 
 If audio works but the mode is unavailable, tap **重新读取音效**. You can use Sonique independently of Sound Connect. Right-only support is experimental. In [one build 7 test](docs/progress.md#t-006-check-whether-clip-exposes-an-iphone-compatible-service) with the Mac disconnected, the app read Standard on its first session in 1.843 seconds. This was a mode-first launch. Repeatability and recovery on hardware remain unverified.
 
 If the mode service appears after the read starts, iPhone Debug build 8 checks for the same connection again at least 200 ms later. A service present at the first check can open immediately. This timing change has only been tested in simulation.
 
-Sonique waits for both communication streams to open. Since Debug build 7, three seconds of silence after the first query can trigger one fresh app session on the same Clip within the original 10 seconds. This leaves Bluetooth pairing and the audio route alone. Any incoming data prevents another session. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+Sonique waits for both communication streams to open. During a read only, three seconds of silence after the first query can trigger one fresh app session on the same Clip within the original 10 seconds. This leaves Bluetooth pairing and the audio route alone. Any incoming data prevents another session. A count such as **已核对 3/7 项** reports progress through the checks. **上次读取的音效** and its selected tile show the last verified mode.
 
 For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 

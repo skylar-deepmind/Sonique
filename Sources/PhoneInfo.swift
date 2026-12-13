@@ -3,7 +3,8 @@ import Foundation
 extension HeadsetRead {
   var phoneTitle: String {
     switch self {
-    case .readOnly(let mode): "上次读取的音效 · " + mode.rawValue
+    case .result(let mode), .readOnly(let mode): "上次读取的音效 · " + mode.rawValue
+    case .switching: title
     case .loading: "正在读取音效…"
     case .failure: "重新读取音效"
     default: "读取耳机音效"

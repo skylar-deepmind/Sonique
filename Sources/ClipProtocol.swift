@@ -146,13 +146,14 @@
   }
 #endif
 
-#if os(macOS)
+#if os(macOS) || (os(iOS) && DEBUG)
   /// An exchange owns exactly one transport. Only a subsequent GET can confirm a write.
   struct ClipTransaction {
     private enum Phase { case initial, writing, settling, checking }
     private var phase = Phase.initial
     private var query = ClipQuery()
     private let target: Mode?
+    private let expected: ClipReading?
     private var originalDistance: UInt8?
     private var commands: [[UInt8]] = []
     private var sequence: UInt8 = 0
@@ -166,9 +167,13 @@
     }
 
     var settling: Bool { phase == .settling }
+    var sampling: Bool { phase == .initial }
     var start: MDRFrame { query.request }
 
-    init(target: Mode? = nil) { self.target = target }
+    init(target: Mode? = nil, expected: ClipReading? = nil) {
+      self.target = target
+      self.expected = expected
+    }
 
     private mutating func next(_ payload: [UInt8]) -> MDRFrame {
       sequence ^= 1
@@ -204,6 +209,9 @@
           }
         }
         guard let sample = query.reading else { return responses }
+        if phase == .initial, let expected, sample != expected {
+          throw ClipFailure.inconsistent
+        }
         if phase == .checking {
           guard sample.mode == target, sample.distance == originalDistance,
             sample.firmware == Self.supportedFirmware

@@ -4,6 +4,12 @@
 
   @testable import SoniqueKit
 
+  private func unsupportedSnapshot(mode: Mode, reopened: Bool) -> PhoneModeSnapshot {
+    PhoneModeSnapshot(
+      reading: ClipReading(firmware: "1.0.0", mode: mode, distance: 1), connectionID: 1,
+      reopened: reopened)
+  }
+
   @Test func phoneRequiresOneMatchingModelAndServiceOnTheSameAccessory() throws {
     let ready = PhoneAccessory(model: " YY2999 ", offersMode: true)
     let waiting = PhoneAccessory(model: "YY2999", offersMode: false)
@@ -160,7 +166,7 @@
       .noReply(3),
       .invalidReply(5), .changed,
     ] {
-      let reader = PhoneModeReader(route: { "clip" }, query: { _ in throw reason })
+      let reader = PhoneModeReader(route: { "clip" }, query: { _, _ in throw reason })
       reader.refresh(active: true)
       reader.read()
       await reader.waitUntilIdle()
@@ -191,9 +197,9 @@
       var attempts = 0
       let reader = PhoneModeReader(
         readOnLaunch: enabled, route: { "clip" },
-        query: { _ in
+        query: { _, _ in
           attempts += 1
-          return PhoneModeSnapshot(mode: .voice, reopened: false)
+          return unsupportedSnapshot(mode: .voice, reopened: false)
         })
       for _ in 0..<3 {
         reader.refresh(active: true)
@@ -212,9 +218,9 @@
   @Test @MainActor func phoneLaunchWithoutRouteDoesNotReadALaterDevice() async {
     let reader = PhoneModeReader(
       readOnLaunch: true, route: { "clip" },
-      query: { _ in
+      query: { _, _ in
         Issue.record("Unexpected deferred query")
-        return PhoneModeSnapshot(mode: .background, reopened: false)
+        return unsupportedSnapshot(mode: .background, reopened: false)
       })
     reader.readOnFirstActivation()
     reader.refresh(active: true)
@@ -279,10 +285,10 @@
     var attempts = 0
     let reader = PhoneModeReader(
       route: { "route" },
-      query: { _ in
+      query: { _, _ in
         attempts += 1
         if attempts == 2 { throw ClipFailure.timeout }
-        return PhoneModeSnapshot(mode: .background, reopened: true)
+        return unsupportedSnapshot(mode: .background, reopened: true)
       })
     reader.read()
     #expect(reader.status == .idle)
@@ -318,9 +324,9 @@
     var suspended: CheckedContinuation<PhoneModeSnapshot, Never>?
     let reader = PhoneModeReader(
       route: { route.id },
-      query: { identity in
+      query: { identity, _ in
         if identity == "original" { return await withCheckedContinuation { suspended = $0 } }
-        return PhoneModeSnapshot(mode: .leakage, reopened: false)
+        return unsupportedSnapshot(mode: .leakage, reopened: false)
       })
     reader.refresh(active: true)
     reader.read()
@@ -331,7 +337,7 @@
     #expect(reader.status == .idle)
     reader.read()
     await reader.waitUntilIdle()
-    old.resume(returning: PhoneModeSnapshot(mode: .standard, reopened: true))
+    old.resume(returning: unsupportedSnapshot(mode: .standard, reopened: true))
     await Task.yield()
     #expect(reader.status == .readOnly(.leakage))
   }

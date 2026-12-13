@@ -69,7 +69,7 @@ struct SoniqueApp: App {
         "-SoniqueReadModeOnce")
       @State private var modes = PhoneModeReader(
         readOnLaunch: PhonePanel.modeFirst,
-        route: SystemAudio.currentClipID, query: PhoneModeChannel.read)
+        route: SystemAudio.currentClipID, query: PhoneModeChannel.exchange)
     #endif
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -80,7 +80,7 @@ struct SoniqueApp: App {
           Panel(
             state: state,
             layout: typeSize.isAccessibilitySize || bounds.size.width < 350 ? .list : .grid,
-            refresh: refresh, select: { state.selectPreview($0) },
+            refresh: refresh, select: select,
             phoneMode: modeAction, phoneStatus: details.status,
             readDetails: {
               refresh()
@@ -99,6 +99,15 @@ struct SoniqueApp: App {
           if new != .active { modes.refresh(active: false) }
         #endif
       }
+    }
+
+    private func select(_ mode: Mode) {
+      #if DEBUG
+        guard phase == .active else { return }
+        modes.select(mode)
+      #else
+        state.selectPreview(mode)
+      #endif
     }
 
     private var startImmediately: Bool {
