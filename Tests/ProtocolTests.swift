@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(macOS) || os(iOS)
   import Foundation
   import Testing
   @testable import SoniqueKit
@@ -73,6 +73,32 @@
     #expect(query.reading == nil)
   }
 
+  @Test func modeReadEmitsOnlyQueriesAndAcknowledgements() throws {
+    var query = ClipQuery()
+    var outbound = [query.request]
+    let replies: [[UInt8]] = [
+      [1, 0, 3, 0, 0, 0], [5, 1, 13] + Array("LinkBuds Clip".utf8),
+      [5, 2, 5] + Array("2.0.3".utf8), [7, 0, 4, 0xe6, 0, 0xeb, 0, 0xe8, 0, 0xe9, 0],
+      [0xe7, 9, 1, 2], [0xe7, 6, 0], [0xe7, 7, 1],
+    ]
+    for reply in replies {
+      outbound += try query.receive(response(reply))
+    }
+    let requests: [[UInt8]] = [
+      [0, 0], [4, 1], [4, 2], [6, 0], [0xe6, 9], [0xe6, 6], [0xe6, 7],
+    ]
+    let expected = requests.enumerated().flatMap { index, payload in
+      [
+        MDRFrame(table: 12, sequence: UInt8(index % 2), payload: payload),
+        MDRFrame(table: 1, sequence: 1, payload: []),
+      ]
+    }
+    #expect(outbound == expected)
+    #expect(query.reading?.mode == .voice)
+  }
+#endif
+
+#if os(macOS)
   @Test(.enabled(if: ProcessInfo.processInfo.environment["SONIQUE_LIVE_READ"] == "1"))
   @MainActor func readConnectedClip() async throws {
     let reading = try await MacClipReader.read()

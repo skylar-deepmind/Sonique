@@ -1,4 +1,4 @@
-#if os(macOS)
+#if os(macOS) || os(iOS)
   import Foundation
 
   enum ClipFailure: Error {
@@ -144,7 +144,9 @@
       return [ack, request]
     }
   }
+#endif
 
+#if os(macOS)
   /// An exchange owns exactly one transport. Only a subsequent GET can confirm a write.
   struct ClipTransaction {
     private enum Phase { case initial, writing, settling, checking }

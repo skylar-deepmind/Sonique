@@ -28,5 +28,6 @@
 
 ## T-005 and T-006 · 2026-12-13
 
+- Q-003 · Confirmed for T-006. Prioritize reading the active mode directly on iPhone. Measure app recognition with working Bluetooth audio, including right-only use. [Sony's tap assignments](https://helpguide.sony.net/mdr/2999/v1/en/contents/F015_About_the_tap_controls.html) put mode switching on the left and playback on the right by default. Changing gestures is not the requested solution. [A9](project-prompt.md#acceptance-criteria) separates readback from later authorized switching.
 - D-004 · The owner requests synchronization with the public GitHub main branch after each completed round once the outgoing changes pass tests, sanitization and privacy review. Revisit if publication instructions change or upstream diverges. No force pushes or unrelated refs.
 - [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.

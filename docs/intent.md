@@ -2,7 +2,7 @@
 
 ## Users and outcomes
 
-A listener who already uses Sony | Sound Connect wants to reliably find their headphones and spend less time changing sound on a Mac or iPhone. The user reports intermittent recognition failures. The cause and failure rate are unknown.
+A listener wants to switch modes from an iPhone or Mac when Bluetooth audio already works but Sony | Sound Connect sometimes fails to recognize the Clip. The reported problem is app recognition, not audio dropouts. With only the right earbud in use, the listener cannot use the left earbud's default mode gesture. The goal is to switch without taking out the left earbud, opening Sound Connect or reconnecting Bluetooth. The cause and failure rate remain unknown.
 
 ## Scope and acceptance
 
