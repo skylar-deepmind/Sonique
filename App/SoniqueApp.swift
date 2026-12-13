@@ -69,7 +69,8 @@ struct SoniqueApp: App {
         "-SoniqueReadModeOnce")
       @State private var modes = PhoneModeReader(
         readOnLaunch: PhonePanel.modeFirst,
-        route: SystemAudio.currentClipID, query: PhoneModeChannel.exchange)
+        route: SystemAudio.currentClipID, releaseSession: PhoneModeChannel.release,
+        query: PhoneModeChannel.exchange)
     #endif
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize

@@ -8,7 +8,7 @@
     let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .appendingPathComponent(".build/previews")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let mobileCases: [(PanelLayout, String, HeadsetRead?)] = [
+    var mobileCases: [(PanelLayout, String, HeadsetRead?)] = [
       (.grid, "phone", nil),
       (.grid, "phone-read", .readOnly(.voice)),
       (.grid, "phone-live", .result(.background)),
@@ -17,6 +17,12 @@
       (.list, "phone-large", .loading),
       (.compact, "phone-retry", .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")),
     ]
+    #if DEBUG
+      mobileCases += [
+        (.grid, "phone-before-change", .failure(PhoneReadFailure.beforeChange.message)),
+        (.list, "phone-verifying", .failure(PhoneReadFailure.verifyingChange.message)),
+      ]
+    #endif
     let desktop = PanelLayout.allCases.map { ($0, String(describing: $0), nil as HeadsetRead?) }
     for (layout, name, mode) in desktop + mobileCases {
       var state = ClipState()

@@ -35,5 +35,7 @@
 
 ## T-009 · 2026-12-13
 
+- Q-003 · After a failed build 9 switch, establish two-ear read, tap and refresh behavior first under [A10](project-prompt.md#acceptance-criteria). Keep the right-only A9 goal open. [ADR-001](decisions/2026-12-13-T-001-routing.md) allows brief foreground reuse starting with build 10.
+
 - Q-003 · Prioritize real iPhone mode switching, then background effects, runtime analysis, mixing and finally design refinements. [ACT-007](design/2026-12-13-T-001-clip.md) supersedes the preview constraint for local iPhone Debug builds. [ADR-001](decisions/2026-12-13-T-001-routing.md) limits writes to a verified Clip on 2.0.3 following a tap. Device trials need user participation. Release remains unchanged.
 - [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.

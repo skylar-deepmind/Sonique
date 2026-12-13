@@ -8,7 +8,7 @@
     case silence, silentAfterReopen, reopenFailed, acknowledged, incomplete, otherFrames
     case noReply(Int)
     case invalidReply(Int)
-    case changed, unconfirmed, tooLate
+    case changed, unconfirmed, tooLate, beforeChange, verifyingChange
 
     var message: String {
       switch self {
@@ -33,6 +33,8 @@
       case .changed: "读取时音效状态不一致，请重试。"
       case .unconfirmed: "未能确认切换，耳机音效可能已变化。请重新读取。"
       case .tooLate: "读取耗时过长，未发送切换指令。请重新读取。"
+      case .beforeChange: "切换前未能核对耳机状态，未发送切换指令。请重新读取。"
+      case .verifyingChange: "耳机已回应切换指令，但未能核对最终音效。请重新读取。"
       }
     }
   }
@@ -52,6 +54,7 @@
     let previous: PhoneModeSnapshot
     let target: Mode
     private(set) var cancelled = false
+    var failure: PhoneReadFailure = .beforeChange
 
     init(previous: PhoneModeSnapshot, target: Mode) {
       self.previous = previous
@@ -72,6 +75,7 @@
     private let route: @MainActor () -> String?
     typealias Query = @MainActor (String, PhoneModeChange?) async throws -> PhoneModeSnapshot
     private let query: Query
+    private let releaseSession: @MainActor () -> Void
     private var previous: PhoneModeSnapshot?
     private var change: PhoneModeChange?
     private var binding: String?
@@ -81,9 +85,11 @@
     init(
       readOnLaunch: Bool = false,
       route: @escaping @MainActor () -> String?,
+      releaseSession: @escaping @MainActor () -> Void = {},
       query: @escaping Query
     ) {
       self.route = route
+      self.releaseSession = releaseSession
       self.query = query
       launchReadPending = readOnLaunch
     }
@@ -97,6 +103,7 @@
     func refresh(active: Bool) {
       let current = active ? route() : nil
       guard binding != current else { return }
+      if binding != nil { releaseSession() }
       change?.cancel()
       change = nil
       previous = nil
@@ -136,13 +143,16 @@
         var verified: PhoneModeSnapshot?
         do {
           let snapshot = try await query(binding, operation)
-          if let operation, !operation.matches(snapshot) { throw ClipFailure.inconsistent }
+          if let operation, !operation.matches(snapshot) {
+            operation.failure = .unconfirmed
+            throw ClipFailure.inconsistent
+          }
           result = snapshot.status
           verified = snapshot
         } catch PhoneReadFailure.tooLate {
           result = .failure(PhoneReadFailure.tooLate.message)
         } catch _ where operation != nil {
-          result = .failure(PhoneReadFailure.unconfirmed.message)
+          result = .failure((operation?.failure ?? .unconfirmed).message)
         } catch ClipFailure.ambiguous {
           result = .failure("无法确认耳机，请只连接一副 Clip。")
         } catch ClipFailure.timeout {
@@ -156,6 +166,7 @@
         self.request = nil
         self.change = nil
         let current = self.route() == binding
+        if !current || verified == nil { self.releaseSession() }
         self.previous = current ? verified : nil
         self.status = current ? result : .idle
         if report {
@@ -197,6 +208,7 @@
     private var transaction: ClipTransaction
     private var verifyAt: ContinuousClock.Instant?
     private var firstCommandOffset: Int?
+    private(set) var commandStarted = false
     private var outbound: [UInt8]
     private var requestRemaining: Int
     private(set) var replies = 0
@@ -205,14 +217,37 @@
     private var receivedOther = false
     private(set) var submittedAt: ContinuousClock.Instant?
 
-    init(change: PhoneModeChange? = nil) {
-      transaction = ClipTransaction(target: change?.target, expected: change?.previous.reading)
+    init(change: PhoneModeChange? = nil, firstSequence: UInt8 = 0) {
+      transaction = ClipTransaction(
+        target: change?.target, expected: change?.previous.reading, firstSequence: firstSequence)
       outbound = transaction.start.encoded
       requestRemaining = outbound.count
     }
 
     var reading: ClipReading? { outbound.isEmpty ? transaction.reading : nil }
     var mode: Mode? { reading?.mode }
+    var acknowledgedChange: Bool { transaction.settling || transaction.timeout == .readbackTimeout }
+
+    mutating func continueSession(change: PhoneModeChange?) throws {
+      guard let prior = transaction.reading, change == nil || change?.previous.reading == prior
+      else {
+        throw ClipFailure.inconsistent
+      }
+      var next = Self(change: change, firstSequence: transaction.nextSequence)
+      next.decoder = decoder
+      next.outbound = outbound + next.outbound
+      next.requestRemaining = next.outbound.count
+      self = next
+    }
+
+    // Only acknowledge inbound messages between operations. Never issue a GET or SET here.
+    mutating func receiveWhileIdle(_ bytes: ArraySlice<UInt8>) throws {
+      for byte in bytes {
+        guard let frame = try decoder.append(byte), [12, 14].contains(frame.table) else { continue }
+        outbound += MDRFrame(table: 1, sequence: frame.sequence ^ 1, payload: []).encoded
+        guard outbound.count <= 4096 else { throw ClipFailure.malformed }
+      }
+    }
 
     var timeout: PhoneReadFailure {
       if transaction.reading != nil { return .finalAck }
@@ -280,6 +315,7 @@
         guard count >= 0, count <= outbound.count else { throw ClipFailure.disconnected }
         guard count > 0 else { return }
         if let offset = firstCommandOffset {
+          if count > offset { commandStarted = true }
           firstCommandOffset = count > offset ? nil : offset - count
         }
         outbound.removeFirst(count)

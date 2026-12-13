@@ -186,6 +186,121 @@
     }
   }
 
+  @Test @MainActor func phoneKeepsOneSessionAcrossReadTapAndRefresh() throws {
+    let standby = PhoneModeStandby()
+    defer { standby.release() }
+    let session = try SessionFixture()
+    let baseline = snapshot(.standard)
+    let target = snapshot(.background)
+    let change = PhoneModeChange(previous: baseline, target: .background)
+    let start = ContinuousClock.now
+    var opens = 0
+    var completions = 0
+    func begin(_ operation: PhoneModeChange?) throws -> PhoneModeAttempt {
+      let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+      let attempt = PhoneModeAttempt(deadline: deadline, change: operation)
+      _ = try attempt.poll(at: .now, connectionID: 5) {
+        if let retained = try standby.take(
+          route: "output", id: 5, change: operation, deadline: deadline,
+          wake: { completions += 1 })
+        {
+          return retained
+        }
+        opens += 1
+        return session.streams
+      }
+      return attempt
+    }
+    func finish(_ attempt: PhoneModeAttempt, _ value: PhoneModeSnapshot) throws {
+      for frame in sample(value) { try session.deliver(frame.encoded) }
+      let result = try attempt.poll(at: start.advanced(by: .seconds(2)), connectionID: 5) {
+        throw PhoneReadFailure.session
+      }
+      #expect(result == value.reading)
+      attempt.keepSession(in: standby, route: "output")
+      attempt.close()
+      #expect(session.input.streamStatus != .closed)
+    }
+    let initial = try begin(nil)
+    session.ready()
+    try finish(initial, baseline)
+    let before = try #require(session.sent)
+    let notice = MDRFrame(table: 14, sequence: 1, payload: [0xa9, 0, 0])
+    try session.deliver(notice.encoded)
+    #expect(session.sent == before + Data(MDRFrame(table: 1, sequence: 0, payload: []).encoded))
+    let switching = try begin(change)
+    #expect(change.failure == .beforeChange)
+    for frame in sample(baseline) { try session.deliver(frame.encoded) }
+    #expect(change.failure == .unconfirmed)
+    try session.deliver(MDRFrame(table: 1, sequence: 1, payload: []).encoded)
+    #expect(change.failure == .verifyingChange)
+    _ = try switching.poll(at: start.advanced(by: .seconds(1)), connectionID: 5) {
+      throw PhoneReadFailure.session
+    }
+    try finish(switching, target)
+    try finish(begin(nil), target)
+    #expect(opens == 1 && completions == 2)
+    var decoder = MDRFrame.Decoder()
+    let requests = try #require(session.sent).compactMap { try decoder.append($0) }
+      .filter { $0.table == 12 }
+    #expect(requests.count == 29)
+    #expect(requests.map(\.sequence) == (0..<29).map { UInt8($0 % 2) })
+    #expect(requests.filter { $0.payload.first == 0xe8 }.map(\.payload) == [[0xe8, 9, 0, 2]])
+    standby.release()
+    #expect(session.input.streamStatus == .closed && session.output.streamStatus == .closed)
+  }
+
+  @Test(arguments: ["expired", "route", "accessory", "ended", "cancelled"])
+  @MainActor func phoneReleasesInvalidIdleSessions(reason: String) throws {
+    let session = try SessionFixture()
+    let standby = PhoneModeStandby()
+    defer { standby.release() }
+    let baseline = snapshot(.standard)
+    session.streams.open()
+    session.ready()
+    for reply in sample(baseline) { try session.deliver(reply.encoded) }
+    let expiry = ContinuousClock.now.advanced(by: .seconds(reason == "expired" ? -1 : 60))
+    standby.keep(session.streams, route: "output", id: 5, until: expiry)
+    if reason == "ended" { session.streams.stream(session.input, handle: .endEncountered) }
+    let change = PhoneModeChange(previous: baseline, target: .background)
+    if reason == "cancelled" { change.cancel() }
+    let retained = try? standby.take(
+      route: reason == "route" ? "other" : "output", id: reason == "accessory" ? 6 : 5,
+      change: change, deadline: .now.advanced(by: .seconds(10)), wake: {})
+    #expect(retained == nil)
+    #expect(session.input.streamStatus == .closed && session.output.streamStatus == .closed)
+  }
+
+  @Test @MainActor func phoneStandbyClosesWhenReaderLosesForegroundOrOutput() async {
+    @MainActor final class Route { var id = "output" }
+    var releases = 0
+    let current = Route()
+    let reader = PhoneModeReader(
+      route: { current.id }, releaseSession: { releases += 1 },
+      query: { _, _ in snapshot(.standard) })
+    reader.refresh(active: true)
+    reader.read()
+    await reader.waitUntilIdle()
+    #expect(releases == 0)
+    current.id = "other"
+    reader.refresh(active: true)
+    #expect(releases == 1 && reader.status == .idle)
+    reader.refresh(active: false)
+    #expect(releases == 2)
+  }
+
+  @Test @MainActor func phoneStandbyExpiresWithoutFurtherInput() async throws {
+    let session = try SessionFixture()
+    let standby = PhoneModeStandby()
+    defer { standby.release() }
+    session.streams.open()
+    session.ready()
+    for reply in sample(snapshot(.standard)) { try session.deliver(reply.encoded) }
+    standby.keep(session.streams, route: "output", id: 5, until: .now)
+    for _ in 0..<100 where session.input.streamStatus != .closed { await Task.yield() }
+    #expect(session.input.streamStatus == .closed && session.output.streamStatus == .closed)
+  }
+
   @Test @MainActor func phoneSwitchRequiresTapAndNeverQueuesASecondTarget() async {
     var targets: [Mode?] = []
     let reader = PhoneModeReader(
@@ -211,7 +326,7 @@
     #expect(reader.status == .result(.background))
     reader.select(.voice)
     await reader.waitUntilIdle()
-    #expect(reader.status == .failure(PhoneReadFailure.unconfirmed.message))
+    #expect(reader.status == .failure(PhoneReadFailure.beforeChange.message))
     reader.select(.leakage)
     reader.refresh(active: false)
     reader.refresh(active: true)

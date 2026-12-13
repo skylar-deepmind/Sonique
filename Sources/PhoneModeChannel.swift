@@ -4,9 +4,11 @@
   @MainActor final class PhoneModeStreams: NSObject, @preconcurrency StreamDelegate {
     private let input: InputStream
     private let output: OutputStream
-    private let deadline: ContinuousClock.Instant
+    private var deadline: ContinuousClock.Instant
     private let validate: () throws -> Void
-    private let wake: () -> Void
+    private var wake: () -> Void
+    private var change: PhoneModeChange?
+    private var idle = false
     private var exchange: PhoneModeExchange
     private var active = false
     private var inputOpened = false
@@ -37,12 +39,14 @@
       self.input = input
       self.output = output
       self.deadline = deadline
+      self.change = change
       exchange = PhoneModeExchange(change: change)
       self.validate = validate
       self.wake = wake
     }
 
     func open() {
+      guard !active else { return }
       active = true
       for stream: Stream in [input, output] {
         stream.delegate = self
@@ -53,11 +57,37 @@
 
     func close() {
       active = false
+      idle = false
+      change = nil
+      wake = {}
       for stream: Stream in [input, output] {
         stream.delegate = nil
         stream.close()
         stream.remove(from: .main, forMode: .common)
       }
+    }
+
+    func hold(until expiry: ContinuousClock.Instant, invalidate: @escaping () -> Void) {
+      idle = true
+      change = nil
+      deadline = expiry
+      wake = invalidate
+    }
+
+    func resume(
+      change: PhoneModeChange?, deadline: ContinuousClock.Instant, wake: @escaping () -> Void
+    ) throws {
+      guard active, idle, case .success = result, change?.cancelled != true else {
+        throw PhoneReadFailure.lostAccessory
+      }
+      try validate()
+      try exchange.continueSession(change: change)
+      self.deadline = deadline
+      self.change = change
+      self.wake = wake
+      result = nil
+      idle = false
+      try flush()
     }
 
     func checkedResult(at now: ContinuousClock.Instant = .now) throws -> ClipReading? {
@@ -69,6 +99,11 @@
     }
 
     private func flush() throws {
+      defer {
+        if exchange.commandStarted {
+          change?.failure = exchange.acknowledgedChange ? .verifyingChange : .unconfirmed
+        }
+      }
       try exchange.flush(deadline: deadline) { bytes in
         output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
       }
@@ -82,8 +117,11 @@
     }
 
     func stream(_ stream: Stream, handle event: Stream.Event) {
-      guard active, result == nil, stream === input || stream === output else { return }
+      guard active, idle || result == nil, stream === input || stream === output else { return }
       do {
+        guard change?.cancelled != true, ContinuousClock.now < deadline else {
+          throw PhoneReadFailure.lostAccessory
+        }
         try validate()
         if event.contains(.errorOccurred) || event.contains(.endEncountered) {
           throw PhoneReadFailure.stream
@@ -97,7 +135,11 @@
           let size = input.read(&buffer, maxLength: buffer.count)
           guard size > 0 else { throw PhoneReadFailure.stream }
           do {
-            try exchange.receive(buffer.prefix(size))
+            if idle {
+              try exchange.receiveWhileIdle(buffer.prefix(size))
+            } else {
+              try exchange.receive(buffer.prefix(size))
+            }
           } catch ClipFailure.inconsistent {
             throw PhoneReadFailure.changed
           } catch {
@@ -112,12 +154,60 @@
         } catch {
           throw PhoneReadFailure.stream
         }
-        guard let reading = exchange.reading else { return }
+        guard !idle, let reading = exchange.reading else { return }
         result = .success(reading)
       } catch {
         result = .failure(error)
       }
       wake()
+    }
+  }
+
+  @MainActor final class PhoneModeStandby {
+    private var held:
+      (route: String, id: Int, streams: PhoneModeStreams, expiry: ContinuousClock.Instant)?
+    private var timer: Task<Void, Never>?
+
+    func release() {
+      timer?.cancel()
+      timer = nil
+      held?.streams.close()
+      held = nil
+    }
+
+    func keep(
+      _ streams: PhoneModeStreams, route: String, id: Int,
+      until expiry: ContinuousClock.Instant = .now.advanced(by: .seconds(60))
+    ) {
+      release()
+      held = (route, id, streams, expiry)
+      streams.hold(until: expiry) { [weak self] in self?.release() }
+      timer = Task { [weak self] in
+        do { try await Task.sleep(until: expiry, clock: .continuous) } catch { return }
+        guard !Task.isCancelled else { return }
+        self?.release()
+      }
+    }
+
+    func take(
+      route: String, id: Int, change: PhoneModeChange?, deadline: ContinuousClock.Instant,
+      wake: @escaping () -> Void
+    ) throws -> PhoneModeStreams? {
+      guard let held else { return nil }
+      guard held.expiry > .now, held.route == route, held.id == id else {
+        release()
+        return nil
+      }
+      timer?.cancel()
+      timer = nil
+      self.held = nil
+      do {
+        try held.streams.resume(change: change, deadline: deadline, wake: wake)
+        return held.streams
+      } catch {
+        held.streams.close()
+        throw error
+      }
     }
   }
 
@@ -142,6 +232,13 @@
       closed = true
       streams?.close()
       streams = nil
+    }
+
+    func keepSession(in standby: PhoneModeStandby, route: String) {
+      guard let streams, let connection else { return }
+      standby.keep(streams, route: route, id: connection)
+      self.streams = nil
+      closed = true
     }
 
     func poll(
@@ -210,6 +307,9 @@
 
   @MainActor enum PhoneModeChannel {
     private static let service = "jp.co.sony.songpal.mdr.link2"
+    private static let standby = PhoneModeStandby()
+
+    static func release() { standby.release() }
 
     private static func accessory(_ manager: EAAccessoryManager) throws -> EAAccessory? {
       let connected = manager.connectedAccessories.filter(\.isConnected)
@@ -252,7 +352,7 @@
       }
 
       func validateRoute() throws {
-        guard change?.cancelled != true, UIApplication.shared.applicationState == .active,
+        guard UIApplication.shared.applicationState == .active,
           SystemAudio.currentClipID() == route
         else { throw ClipFailure.disconnected }
       }
@@ -262,20 +362,29 @@
         try validateRoute()
         let device = try accessory(manager)
         let reading = try attempt.poll(at: .now, connectionID: device?.connectionID) {
-          guard let device, let session = EASession(accessory: device, forProtocol: service),
+          guard let device else { throw PhoneReadFailure.lostAccessory }
+          if let streams = try standby.take(
+            route: route, id: device.connectionID, change: change, deadline: deadline,
+            wake: { wake.yield(()) })
+          {
+            return streams
+          }
+          guard let session = EASession(accessory: device, forProtocol: service),
             let input = session.inputStream, let output = session.outputStream
           else { throw PhoneReadFailure.session }
           return PhoneModeStreams(
             input: input, output: output, change: change, deadline: deadline,
             validate: {
               try validateRoute()
-              guard ContinuousClock.now < deadline, let bound = session.accessory,
+              guard let bound = session.accessory,
                 bound.isConnected, let current = try accessory(manager),
                 current.connectionID == bound.connectionID
               else { throw PhoneReadFailure.lostAccessory }
             }, wake: { wake.yield(()) })
         }
         if let reading, let device {
+          try Task.checkCancellation()
+          attempt.keepSession(in: standby, route: route)
           return PhoneModeSnapshot(
             reading: reading, connectionID: device.connectionID, reopened: attempt.reopened)
         }

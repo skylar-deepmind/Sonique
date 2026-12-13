@@ -156,7 +156,7 @@
     private let expected: ClipReading?
     private var originalDistance: UInt8?
     private var commands: [[UInt8]] = []
-    private var sequence: UInt8 = 0
+    private var sequence: UInt8
     private(set) var reading: ClipReading?
     var timeout: ClipFailure {
       switch phase {
@@ -168,11 +168,13 @@
 
     var settling: Bool { phase == .settling }
     var sampling: Bool { phase == .initial }
-    var start: MDRFrame { query.request }
+    var start: MDRFrame { MDRFrame(table: 12, sequence: sequence, payload: query.request.payload) }
+    var nextSequence: UInt8 { sequence ^ 1 }
 
-    init(target: Mode? = nil, expected: ClipReading? = nil) {
+    init(target: Mode? = nil, expected: ClipReading? = nil, firstSequence: UInt8 = 0) {
       self.target = target
       self.expected = expected
+      sequence = firstSequence
     }
 
     private mutating func next(_ payload: [UInt8]) -> MDRFrame {
