@@ -47,4 +47,19 @@ Supported for a two-ear read. The user confirmed both earbuds were in use. In on
 
 The first valid reply arrived at 955 ms. All seven checks passed: protocol version, Clip model, firmware, capabilities and three effect flags. The complete snapshot indicated **标准** (Standard) at 1.279 seconds. Only queries and acknowledgements were sent. The console attachment timed out after the completed read. The original signed Sonique 0.1 build was reinstalled and verified.
 
-This establishes feasibility for one development build, not independent confirmation of the current setting, reliable recognition, right-only operation or switching. Keep the probe outside Git for a separately authorized right-only comparison. Keep mode tiles in preview in the installed app.
+This establishes feasibility for one development build, not independent confirmation of the current setting, reliable recognition, right-only operation or switching.
+
+### Third and fourth authorized launches · Right earbud only
+
+The user confirmed right-only use for both trials. The first used the same probe as the two-ear baseline. The second added stream and query progress markers, not new commands. Both retained the same eligibility checks and 10-second deadline. Elapsed time includes the final deadline check.
+
+| Attempt | Current Clip audio | Eligible accessory | Session created | Validated replies | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| Right only, first | 14 ms | YY2999 at 23 ms | 26 ms | 0 | Read timeout at 10.14 s |
+| Right only, diagnostic | 13 ms | None observed | No | 0 | Discovery timeout at 10.09 s |
+
+The first attempt did not establish whether the stream accepted the initial query or any bytes arrived. The second never reached the stream diagnostics: no connected accessory offering the required protocol became visible. Neither attempt reported route loss. Both timeouts occurred in the probe before console detachment. The signed Sonique 0.1 app was restored and verified after each test. No settings, pairing or audio route changes were requested.
+
+Inconclusive for right-only support. [Sony's single-unit guide](https://helpguide.sony.net/mdr/2999/v1/en/contents/F011_Using_only_one_headset_unit.html) describes audio and tap behavior, not protocol availability. Two failures at different stages do not isolate the wearing condition or explain Sound Connect behavior. Never substitute the earlier Standard result for an unavailable read.
+
+Retain the diagnostic build outside Git. With separate approval, compare both earbuds, right only, then both again using the same installation and one bounded read per condition. Start each read only after the user confirms the condition and the Clip route is present. If neither two-ear control succeeds, investigate session availability before attributing failure to right-only use.
