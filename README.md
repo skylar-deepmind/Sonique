@@ -27,6 +27,8 @@ In a local Debug build, tap **读取耳机音效** while Clip is the current out
 
 If audio works but the mode is unavailable, tap **重新读取音效**. If Clip is also connected to another device, you can try disconnecting it there first. A [right-ear-only trial](docs/prototypes/2026-12-13-T-006-iphone-accessory.md) succeeded with the Mac disconnected. The cause of earlier timeouts remains unknown.
 
+Build 3 distinguishes a missing service from a query that received no valid reply. A count such as **已核对 3/7 项** reports progress through the checks. Only **上次读取的音效** shows a verified mode.
+
 ## Run locally
 
 Use macOS with Xcode, an iOS Simulator SDK, XcodeGen and Python 3.9+. The verified setup is recorded in [progress](docs/progress.md).

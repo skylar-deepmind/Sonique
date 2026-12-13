@@ -2,6 +2,28 @@
   import Foundation
   import Observation
 
+  enum PhoneReadFailure: Error, Equatable {
+    case identity, session, lostAccessory, stream, notSent, finalAck
+    case noReply(Int)
+    case invalidReply(Int)
+    case changed
+
+    var message: String {
+      switch self {
+      case .identity: "无法核对耳机型号，已停止读取。"
+      case .session: "已找到耳机，但无法打开音效服务。"
+      case .lostAccessory: "读取时音效服务已断开，请重试。"
+      case .stream: "音效通信中断，请重试。"
+      case .notSent: "已打开音效服务，但查询未能发出。"
+      case .finalAck: "未能完成最后确认，请重试。"
+      case .noReply(0): "已提交查询，未收到有效回复。"
+      case .noReply(let count): "读取超时，已核对 \(count)/7 项。"
+      case .invalidReply(let count): "耳机回复未通过校验，已核对 \(count)/7 项。"
+      case .changed: "读取时音效状态不一致，请重试。"
+      }
+    }
+  }
+
   @MainActor @Observable final class PhoneModeReader {
     private(set) var status: HeadsetRead = .idle
     private let route: @MainActor () -> String?
@@ -42,6 +64,8 @@
           result = .failure("无法确认耳机，请只连接一副 Clip。")
         } catch ClipFailure.timeout {
           result = .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")
+        } catch let failure as PhoneReadFailure {
+          result = .failure(failure.message)
         } catch {
           result = .failure("未能确认耳机音效，请稍后重试。")
         }
@@ -73,23 +97,37 @@
   struct PhoneModeExchange {
     private var decoder = MDRFrame.Decoder()
     private var query = ClipQuery()
-    private var outbound = ClipQuery().request.encoded
-    private var awaitingSend = true
+    private var outbound: [UInt8]
+    private var requestRemaining: Int
+    private(set) var replies = 0
+
+    init() {
+      outbound = query.request.encoded
+      requestRemaining = outbound.count
+    }
 
     var mode: Mode? { outbound.isEmpty ? query.reading?.mode : nil }
+
+    var timeout: PhoneReadFailure {
+      if query.reading != nil { return .finalAck }
+      if requestRemaining > 0 && replies == 0 { return .notSent }
+      return .noReply(replies)
+    }
 
     mutating func receive(_ bytes: ArraySlice<UInt8>) throws {
       for byte in bytes {
         guard let frame = try decoder.append(byte) else { continue }
         guard query.reading == nil else { throw ClipFailure.inconsistent }
-        let current = query.request
-        let response = try query.receive(frame)
-        if current != query.request || query.reading != nil {
-          guard !awaitingSend else { throw ClipFailure.inconsistent }
-          awaitingSend = true
-        }
+        var candidate = query
+        let response = try candidate.receive(frame)
         outbound += response.flatMap(\.encoded)
         guard outbound.count <= 4096 else { throw ClipFailure.malformed }
+        if candidate.request != query.request || candidate.reading != nil {
+          guard requestRemaining == 0 else { throw ClipFailure.inconsistent }
+          query = candidate
+          replies += 1
+          requestRemaining = query.reading == nil ? outbound.count : 0
+        }
       }
     }
 
@@ -99,8 +137,8 @@
         guard count >= 0, count <= outbound.count else { throw ClipFailure.disconnected }
         guard count > 0 else { return }
         outbound.removeFirst(count)
+        requestRemaining = max(0, requestRemaining - count)
       }
-      awaitingSend = false
     }
   }
 #endif

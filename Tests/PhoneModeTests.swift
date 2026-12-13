@@ -23,6 +23,85 @@
     MDRFrame(table: 12, sequence: 0, payload: bytes).encoded[...]
   }
 
+  @Test func phoneAcceptsReplyOnceQueryIsSentEvenWithTrailingAckQueued() throws {
+    var session = PhoneModeExchange()
+    try session.flush { $0.count }
+    try session.receive(reply([1, 0, 3, 0, 0, 0]))
+    let notification = MDRFrame(table: 14, sequence: 1, payload: [0])
+    try session.receive(notification.encoded[...])
+    let ackSize = MDRFrame(table: 1, sequence: 0, payload: []).encoded.count
+    try session.flush { max(0, $0.count - ackSize) }
+    try session.receive(reply([5, 1, 13] + Array("LinkBuds Clip".utf8)))
+    #expect(session.mode == nil)
+  }
+
+  @Test func phoneRejectsReplyToPartiallySentQuery() throws {
+    var session = PhoneModeExchange()
+    try session.flush { $0.count - 1 }
+    #expect(throws: ClipFailure.inconsistent) {
+      try session.receive(reply([1, 0, 3, 0, 0, 0]))
+    }
+  }
+
+  @Test @MainActor func phoneReadsOnlyOnInputEventsAndIgnoresClosedStreams() throws {
+    let input = InputStream(data: Data(reply([1, 0, 3, 0, 0, 0])))
+    let output = OutputStream.toMemory()
+    var completions = 0
+    let streams = PhoneModeStreams(
+      input: input, output: output, validate: {}, wake: { completions += 1 })
+    streams.open()
+    #expect(streams.timeout == .notSent)
+    streams.stream(output, handle: .hasSpaceAvailable)
+    #expect(streams.timeout == .noReply(0))
+    #expect(input.hasBytesAvailable)
+    streams.stream(input, handle: .hasBytesAvailable)
+    #expect(streams.timeout == .noReply(1))
+    #expect(try streams.checkedResult() == nil)
+    streams.close()
+    streams.stream(input, handle: .endEncountered)
+    #expect(completions == 0)
+  }
+
+  @Test @MainActor func phoneReportsStreamFailureOnce() throws {
+    let input = InputStream(data: Data())
+    let output = OutputStream.toMemory()
+    var completions = 0
+    let streams = PhoneModeStreams(
+      input: input, output: output, validate: {}, wake: { completions += 1 })
+    streams.open()
+    defer { streams.close() }
+    streams.stream(output, handle: .errorOccurred)
+    streams.stream(input, handle: .endEncountered)
+    #expect(completions == 1)
+    #expect(throws: PhoneReadFailure.stream) { try streams.checkedResult() }
+  }
+
+  @Test @MainActor func phoneRevalidatesBeforeSending() throws {
+    let input = InputStream(data: Data())
+    let output = OutputStream.toMemory()
+    let streams = PhoneModeStreams(
+      input: input, output: output, validate: { throw PhoneReadFailure.lostAccessory }, wake: {})
+    streams.open()
+    defer { streams.close() }
+    streams.stream(output, handle: .hasSpaceAvailable)
+    #expect(streams.timeout == .notSent)
+    #expect(throws: PhoneReadFailure.lostAccessory) { try streams.checkedResult() }
+  }
+
+  @Test @MainActor func phoneShowsFailureStageWithoutSelectingAMode() async {
+    for reason in [
+      PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
+      .noReply(0), .noReply(3), .invalidReply(5), .changed,
+    ] {
+      let reader = PhoneModeReader(route: { "clip" }, query: { _ in throw reason })
+      reader.refresh(active: true)
+      reader.read()
+      await reader.waitUntilIdle()
+      #expect(reader.status == .failure(reason.message))
+      #expect(reader.status.confirmed == nil)
+    }
+  }
+
   @Test(arguments: Mode.allCases)
   func phoneFlushesPartialWritesBeforePublishingReadback(_ mode: Mode) throws {
     var session = PhoneModeExchange()
@@ -45,6 +124,7 @@
     }
     try session.flush { _ in 0 }
     #expect(session.mode == nil)
+    #expect(session.timeout == .finalAck)
     try session.flush { bytes in
       sent += bytes
       return bytes.count

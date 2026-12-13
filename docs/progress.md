@@ -4,9 +4,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — Mac supports four Clip modes. The signed iPhone Debug 0.1 (2) is installed with on-demand mode readback. The four phone tiles remain previews.
-- **Confirmed next action** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), record the result of the first manual **读取耳机音效** action with right-only audio. Leave build 2 installed.
-- **Recommendations** — Check foreground and refresh recovery in the installed app before comparing multipoint reliability. Compare only trials with working audio.
+- **Current stage** — Mac supports four Clip modes. The iPhone probe read Standard with the right earbud alone. The first integrated build failed to confirm the mode in that scenario. Build 3 is signed and ready for verification. The phone tiles remain previews.
+- **Confirmed next action** — For [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service), await approval to replace build 2 with build 3 for one manual right-only read.
+- **Recommendations** — Use the result of **读取耳机音效** to identify where the integrated read stops. Verify a complete read before testing foreground and refresh recovery or comparing multipoint reliability.
 - **Blockers and decisions needed** — Multipoint interference is unproven. Further installations and physical trials require approval. No setting changes or deliberate disconnections. Review manufacturer access before distribution.
 - **Resume here** — Follow [EXP-003](prototypes/2026-12-13-T-006-iphone-accessory.md) and [A9](project-prompt.md#acceptance-criteria). Check the [reader](../Sources/PhoneModeReader.swift) and [accessory session](../Sources/PhoneModeChannel.swift) against [ADR-001](decisions/2026-12-13-T-001-routing.md).
 - **Verification** — [A1–A5](project-prompt.md#acceptance-criteria) complete. T-004 confirmed all four Mac modes on firmware 2.0.3. Menu access, five consecutive Mac reads and iPhone device information were verified on hardware. A6 still lacks iOS mode control and a deliberate disconnect test. No measured advantage over Sound Connect.
@@ -50,7 +50,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Await the first manual mode read result from the installed iPhone build.
+- Status **In progress** — Verify the revised stream handling in iPhone Debug 0.1 (3) with permission.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.
@@ -79,6 +79,9 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - `./scripts/check` passed on macOS with 29 routine tests, lint, both Debug builds and staged documentation checks. Skipped three opt-in Mac hardware tests. Synthetic tests covered all four modes, fragmented streams, exact read-only traffic, ambiguous accessories, retry and delayed results. Inspected fixture layouts and the empty route at normal and accessibility sizes on iOS 18.6 Simulator. Verified the signed Debug app contains the reader and no change transaction. The Release simulator build excludes the accessory declaration and framework.
 - 2026-12-13 · With permission, installed and launched the signed iPhone Debug 0.1 (2) from 8f7c564. Verified the signature, protocol declaration, installed version change from build 1 to 2 and successful launch. Left build 2 installed as requested. The user confirmed right-only audio and a disconnected Mac before launch. Launch alone does not query the listening mode.
 - After installation, `./scripts/check` passed on macOS with 29 routine tests, Swift lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped. No mode changes or connection changes were requested by the app.
+- 2026-12-13 · [A9](project-prompt.md#acceptance-criteria) on iPhone Debug 0.1 (2), right earbud only, Mac disconnected. One manual attempt matched the audio route and returned the generic failure. Zero verified mode reads. Session creation, query delivery, reply count and elapsed time are unknown. The message did not distinguish these stages.
+- A synthetic regression failed on build 2 logic when a complete query was followed by a queued acknowledgement. Build 3 tracks the query boundary separately and still rejects a reply before the query is fully sent. It consumes input in the stream callback, retains the delegate until cleanup and shows the failed stage or the count of verified replies. The synthetic failure does not establish the cause on hardware.
+- `./scripts/check` passed on macOS with 35 routine tests, lint, both Debug builds and staged documentation checks. Three opt-in Mac hardware tests were skipped. The regression passed along with partial-query, stream-event, late-callback and error presentation checks. Verified the signed build 3 contains the reader without mode transactions. The Release simulator build still excludes the accessory protocol and framework.
 
 ## T-007 Simplify the project guide
 
