@@ -24,10 +24,27 @@
       ]
     #endif
     let desktop = PanelLayout.allCases.map { ($0, String(describing: $0), nil as HeadsetRead?) }
-    for (layout, name, mode) in desktop + mobileCases {
+    let routes: [(PanelLayout, String, HeadsetRead?)] = [
+      (.menu, "menu-connect", nil), (.menu, "menu-select", nil), (.menu, "menu-wait", nil),
+      (.menu, "menu-outputs", nil), (.menu, "menu-partial", nil), (.menu, "menu-denied", nil),
+    ]
+    for (layout, name, mode) in desktop + mobileCases + routes {
       var state = ClipState()
-      state.refresh { [Output(name: "LinkBuds Clip", bluetooth: true, current: true)] }
-      state.headset = .result(.voice)
+      let active = !name.hasPrefix("menu-")
+      var outputs = [
+        Output(name: "MacBook Pro 扬声器", bluetooth: false, current: !active, routeID: 2)
+      ]
+      if active || name == "menu-select" || name == "menu-outputs" {
+        outputs.append(Output(name: "LinkBuds Clip", bluetooth: true, current: active, routeID: 1))
+      }
+      state.refresh { outputs }
+      state.headset = active ? .result(.voice) : .idle
+      let mac = MacOutputControls(
+        state: state,
+        link: name == "menu-connect" || name == "menu-wait"
+          ? .paired : name == "menu-denied" ? .denied : .connected,
+        progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
+        connect: {}, choose: { _ in }, expanded: name == "menu-outputs")
       var details = PhoneInfo()
       details.acceptBattery(Data([87]))
       details.acceptFirmware(Data("2.0.3".utf8))
@@ -42,10 +59,12 @@
       } else if layout == .menu {
         content = AnyView(
           QuickPanel(
-            state: state, refresh: {}, read: {}, select: { _ in }, showWindow: {}, quit: {}))
+            state: state, refresh: {}, read: {}, select: { _ in }, mac: mac, showWindow: {},
+            quit: {}))
       } else {
         content = AnyView(
-          Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {}))
+          Panel(state: state, layout: layout, refresh: {}, select: { _ in }, readMode: {}, mac: mac)
+        )
       }
       let filename = name + ".png"
       let width = layout == .menu ? 344 : 390

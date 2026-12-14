@@ -8,6 +8,11 @@
     typealias Exchange = @MainActor (Mode?, Sample?) async throws -> Sample
 
     private(set) var state = ClipState()
+    private(set) var link: ClipLink = .unchecked
+    private(set) var routeProgress: String?
+    private(set) var routeError: String?
+    private let routing: MacRouting
+    @ObservationIgnored private var routeTask: Task<Void, Never>?
     private var sample: Sample?
     private var generation = 0
     private var monitoring = false
@@ -21,11 +26,13 @@
 
     init(
       outputs: @escaping () throws -> [Output] = SystemAudio.read,
+      routing: MacRouting = .system,
       authorized: @escaping () -> Bool = { CBManager.authorization == .allowedAlways },
       backoff: Duration = .milliseconds(650),
       exchange: @escaping Exchange = MacClipReader.exchange
     ) {
       self.outputs = outputs
+      self.routing = routing
       self.authorized = authorized
       self.backoff = backoff
       self.exchange = exchange
@@ -47,29 +54,125 @@
       }
     }
 
-    private var visible: Bool { state.detection == .current || state.detection == .available }
+    private var visible: Bool {
+      state.detection == .current && state.routeIDs.count == 1
+        && (link == .connected || link == .unchecked)
+    }
 
     func refresh() {
       let before = state
+      let oldLink = link
+      link = routing.link()
       state.refresh(using: outputs)
-      guard before.detection != state.detection || before.routeIDs != state.routeIDs else { return }
+      if before.outputs != state.outputs || oldLink != link { routeError = nil }
+      guard
+        before.detection != state.detection || before.routeIDs != state.routeIDs
+          || oldLink != link
+      else { return }
+      invalidateMode()
+      if routeProgress == nil { readIfAuthorized() }
+    }
+
+    private func invalidateMode() {
+      state.headset = .idle
       generation += 1
       operation?.cancel()
       operation = nil
       sample = nil
       lastSuccess = nil
+    }
+
+    private func readIfAuthorized() {
       if visible && (authorizedRead || authorized()) { read() }
+    }
+
+    func connect() {
+      guard routeProgress == nil, !state.headset.pending else { return }
+      let expected = link
+      refresh()
+      guard expected == link, state.detection == .missing,
+        link == .paired || link == .unchecked
+      else { return }
+      let requestingAccess = link == .unchecked
+      routeError = nil
+      routeProgress = requestingAccess ? "正在检查蓝牙…" : "正在连接 Clip…"
+      routeTask = Task {
+        defer { endRouting() }
+        do {
+          try await routing.connect(expected)
+          refresh()
+          guard !requestingAccess else { return }
+          // A Bluetooth link alone does not imply that macOS has created an audio output.
+          for _ in 0..<25 where state.detection == .missing && link == .connected {
+            try await Task.sleep(for: routing.interval)
+            refresh()
+          }
+        } catch {
+          refresh()
+          if state.detection == .missing {
+            routeError = "未能连接，请在「系统设置 → 蓝牙」中检查 Clip。"
+          }
+        }
+      }
+    }
+
+    func choose(_ output: Output) {
+      guard routeProgress == nil, !state.headset.changing, !output.current,
+        let id = output.routeID, state.canChoose(output)
+      else { return }
+      let original = state.outputs.first(where: \.current)
+      refresh()
+      guard !state.headset.changing, state.canChoose(output),
+        state.outputs.first(where: \.current) == original
+      else {
+        routeError = "输出已变化，请重新选择。"
+        return
+      }
+      // A slow automatic mode read must not prevent leaving Clip.
+      invalidateMode()
+      routeError = nil
+      routeProgress = "正在切换输出…"
+      do {
+        try routing.select(id)
+      } catch {
+        refresh()
+        routeError = "无法切换，请在「系统设置 → 声音」中选择输出。"
+        endRouting()
+        return
+      }
+      routeTask = Task {
+        defer { endRouting() }
+        for attempt in 0...10 {
+          if attempt > 0 { try? await Task.sleep(for: routing.interval) }
+          refresh()
+          let current = state.outputs.first(where: \.current)
+          if current?.routeID == id, current?.name == output.name,
+            current?.bluetooth == output.bluetooth
+          {
+            return
+          }
+          if current != original || !state.outputs.contains(output) { break }
+        }
+        routeError = "未确认输出切换，请检查当前输出。"
+      }
+    }
+
+    private func endRouting() {
+      routeProgress = nil
+      routeTask = nil
+      if state.headset == .idle { readIfAuthorized() }
     }
 
     func read() { start(nil) }
 
     func select(_ mode: Mode) {
+      refresh()
       guard state.headset.canChange, sample != nil else { return }
       start(mode)
     }
 
     private func start(_ target: Mode?) {
-      guard visible, !state.headset.pending else { return }
+      guard visible, routeProgress == nil, !state.headset.pending else { return }
       let prior = sample
       sample = nil
       generation += 1
@@ -78,6 +181,7 @@
       operation = Task {
         defer { if generation == token { operation = nil } }
         do {
+          try Task.checkCancellation()
           let outcome: Sample
           do {
             outcome = try await exchange(target, prior)
@@ -89,6 +193,7 @@
             outcome = try await exchange(nil, nil)
           }
           guard generation == token, !Task.isCancelled else { return }
+          if link == .unchecked { link = routing.link() }
           authorizedRead = true
           sample = outcome
           lastSuccess = .now
@@ -116,6 +221,9 @@
       }
     }
 
-    func waitUntilIdle() async { await operation?.value }
+    func waitUntilIdle() async {
+      await routeTask?.value
+      await operation?.value
+    }
   }
 #endif

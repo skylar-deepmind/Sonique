@@ -22,6 +22,9 @@ struct Panel: View {
   var refresh: () -> Void
   var select: (Mode) -> Void
   var readMode: (() -> Void)? = nil
+  #if os(macOS)
+    var mac: MacOutputControls? = nil
+  #endif
   var phoneMode: PhoneModeAction? = nil
   var phoneStatus: PhoneStatus = .idle
   var readDetails: (() -> Void)? = nil
@@ -64,7 +67,7 @@ struct Panel: View {
             Spacer()
             Button {
               refresh()
-              if state.detection == .current || state.detection == .available { readMode?() }
+              if state.detection == .current { readMode?() }
             } label: {
               Image(systemName: "arrow.clockwise").font(.body.bold()).foregroundStyle(violet)
                 .frame(width: 34, height: 34).background(.white.opacity(0.85), in: Circle())
@@ -74,13 +77,11 @@ struct Panel: View {
           Text("LinkBuds Clip").font(.system(.largeTitle, design: .rounded, weight: .bold))
             .accessibilityAddTraits(.isHeader)
         }
-        HStack(spacing: 7) {
-          Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
-          Text(state.detection.title).font(.body.weight(.medium))
-        }
-        if let hint = state.detection.hint {
-          Text(hint).font(.subheadline).foregroundStyle(muted)
-        }
+        #if os(macOS)
+          if let mac { mac } else { routeStatus }
+        #else
+          routeStatus
+        #endif
       }
       .multilineTextAlignment(layout == .grid ? .center : .leading)
       .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
@@ -107,7 +108,7 @@ struct Panel: View {
         }
       }
       if let read = phoneMode?.read ?? readMode,
-        state.detection == .current || (readMode != nil && state.detection == .available)
+        state.detection == .current && modeAvailable
       {
         let status = phoneMode?.status ?? state.headset
         if layout == .menu && (status.pending || status.confirmed != nil) {
@@ -192,6 +193,26 @@ struct Panel: View {
       startPoint: .top, endPoint: .center)
   }
 
+  private var modeAvailable: Bool {
+    #if os(macOS)
+      mac?.canRead ?? true
+    #else
+      true
+    #endif
+  }
+
+  private var routeStatus: some View {
+    VStack(spacing: 7) {
+      HStack(spacing: 7) {
+        Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
+        Text(state.detection.title).font(.body.weight(.medium))
+      }
+      if let hint = state.detection.hint {
+        Text(hint).font(.subheadline).foregroundStyle(muted)
+      }
+    }
+  }
+
   private var statusColor: Color {
     switch state.detection {
     case .current: Color(red: 0, green: 0.47, blue: 0.32)
@@ -214,7 +235,8 @@ struct Panel: View {
 
   private var modeHint: String {
     guard !previewOnly else { return "仅演示操作，不改变耳机音效" }
-    if state.detection != .available && state.detection != .current { return "请先连接耳机" }
+    if state.detection != .current { return "请先将输出切到 Clip" }
+    if !modeAvailable { return "请检查蓝牙连接" }
     switch headset {
     case .result: return "点按即可切换"
     case .switching: return "正在确认耳机设置"
@@ -256,7 +278,9 @@ struct Panel: View {
         }
       }
     }
-    .disabled(!previewOnly && (!headset.canChange || (phoneMode != nil && selected)))
+    .disabled(
+      !previewOnly && (!modeAvailable || !headset.canChange || (phoneMode != nil && selected))
+    )
     .opacity(!previewOnly && headset.confirmed == nil ? 0.62 : 1)
     .accessibilityLabel(previewOnly ? mode.rawValue + "，操作预览" : mode.rawValue)
     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -286,17 +310,128 @@ private struct ModeWave: View {
 }
 
 #if os(macOS)
+  struct MacOutputControls: View {
+    let state: ClipState
+    let link: ClipLink
+    let progress: String?
+    let error: String?
+    let connect: () -> Void
+    let choose: (Output) -> Void
+    @State var expanded = false
+
+    var canRead: Bool {
+      progress == nil && state.routeIDs.count == 1 && (link == .connected || link == .unchecked)
+    }
+
+    private var hint: String? {
+      if state.detection == .failed { return "无法读取输出，请刷新。" }
+      if state.routeIDs.count > 1 || link == .multiple { return "请在「系统设置 → 蓝牙」中确认耳机。" }
+      if link == .denied { return "请在「系统设置 → 隐私与安全性 → 蓝牙」允许访问。" }
+      if state.detection == .missing {
+        if link == .connected { return "Clip 暂不可用，请在「系统设置 → 蓝牙」中检查 Clip。" }
+        if link == .missing { return "请在「系统设置 → 蓝牙」中连接 Clip。" }
+      }
+      if state.detection == .available && target == nil { return "请在「系统设置 → 声音」中检查输出。" }
+      return nil
+    }
+
+    private var target: Output? {
+      state.outputs.first { $0.matchesClip && state.canChoose($0) }
+    }
+
+    var body: some View {
+      VStack(spacing: 10) {
+        HStack {
+          Circle().fill(link == .connected ? Color(red: 0, green: 0.47, blue: 0.32) : muted)
+            .frame(width: 8, height: 8).accessibilityHidden(true)
+          Text(link.title).font(.body.weight(.medium))
+          Spacer()
+          if let progress {
+            Image(systemName: "hourglass").foregroundStyle(violet).accessibilityHidden(true)
+            Text(progress).foregroundStyle(violet)
+          } else if let target {
+            action("切到 Clip") { choose(target) }
+          } else if state.detection == .missing && (link == .paired || link == .unchecked) {
+            action(link == .unchecked ? "检查蓝牙" : "连接 Clip", perform: connect)
+          }
+        }.frame(minHeight: 32)
+        Button {
+          expanded.toggle()
+        } label: {
+          HStack {
+            Text("Mac 输出").foregroundStyle(muted)
+            Spacer(minLength: 4)
+            Text(state.currentName ?? "未检测到").fontWeight(.semibold)
+              .lineLimit(1).truncationMode(.middle)
+            Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(violet)
+          }.padding(.horizontal, 12).frame(height: 38)
+            .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 13))
+            .contentShape(Rectangle())
+        }
+        .disabled(state.outputs.isEmpty)
+        .help("更改 Mac 默认音频输出")
+        .accessibilityHint(expanded ? "收起输出列表" : "展开输出列表")
+        if expanded {
+          if state.outputs.count > 4 {
+            ScrollView { choices }.frame(height: 144)
+          } else {
+            choices
+          }
+        }
+        if progress == nil, let message = error ?? hint {
+          Text(message).font(.subheadline).foregroundStyle(muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }.disabled(progress != nil || state.headset.changing)
+    }
+
+    private var choices: some View {
+      VStack(spacing: 0) {
+        ForEach(state.outputs, id: \.routeID) { output in
+          let enabled = state.canChoose(output)
+          Button {
+            expanded = false
+            choose(output)
+          } label: {
+            HStack {
+              Image(systemName: output.bluetooth ? "headphones" : "speaker.wave.2")
+                .frame(width: 18).accessibilityHidden(true)
+              Text(output.name).lineLimit(1).truncationMode(.middle)
+              Spacer()
+              if output.current { Image(systemName: "checkmark").accessibilityHidden(true) }
+            }.frame(height: 36).padding(.horizontal, 12)
+              .foregroundStyle(output.current ? violet : enabled ? ink : muted)
+              .background(
+                output.current ? .white.opacity(0.8) : .clear,
+                in: RoundedRectangle(cornerRadius: 12))
+          }.disabled(!enabled)
+            .accessibilityAddTraits(output.current ? .isSelected : [])
+            .help(output.name)
+        }
+      }
+    }
+
+    private func action(_ title: String, perform: @escaping () -> Void) -> some View {
+      Button(action: perform) {
+        Text(title).font(.body.bold()).padding(.horizontal, 14)
+          .frame(minHeight: 32).foregroundStyle(.white).background(violet, in: Capsule())
+      }
+    }
+  }
+
   struct QuickPanel: View {
     let state: ClipState
     let refresh: () -> Void
     let read: () -> Void
     let select: (Mode) -> Void
+    let mac: MacOutputControls
     let showWindow: () -> Void
     let quit: () -> Void
 
     var body: some View {
       VStack(spacing: 0) {
-        Panel(state: state, layout: .menu, refresh: refresh, select: select, readMode: read)
+        Panel(
+          state: state, layout: .menu, refresh: refresh, select: select, readMode: read, mac: mac)
         HStack {
           Button(action: showWindow) {
             Label("打开 Sonique", systemImage: "macwindow").foregroundStyle(violet)

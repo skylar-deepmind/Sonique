@@ -15,7 +15,9 @@
       -> MacController
     {
       MacController(
-        outputs: { self.outputs }, authorized: { self.allowed }, backoff: .zero,
+        outputs: { self.outputs },
+        routing: MacRouting(link: { .connected }, connect: { _ in }, select: { _ in }),
+        authorized: { self.allowed }, backoff: .zero,
         exchange: {
           mode, _ in
           self.requests.append(mode)

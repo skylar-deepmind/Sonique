@@ -27,10 +27,13 @@
       return count
     }
 
-    private static func number(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) throws
+    private static func number(
+      _ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+      scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal
+    ) throws
       -> UInt32
     {
-      var property = address(selector)
+      var property = address(selector, scope: scope)
       var value: UInt32 = 0
       var bytes = UInt32(MemoryLayout.size(ofValue: value))
       guard AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &value) == noErr else {
@@ -63,16 +66,32 @@
       guard status == noErr else { throw ReadError.unavailable }
       let current = try number(system, kAudioHardwarePropertyDefaultOutputDevice)
       return try devices.prefix(Int(bytes) / stride).compactMap { id in
-        let transport = try number(id, kAudioDevicePropertyTransportType)
-        guard
-          transport == kAudioDeviceTransportTypeBluetooth
-            || transport == kAudioDeviceTransportTypeBluetoothLE,
-          try size(id, address(kAudioDevicePropertyStreams, scope: kAudioDevicePropertyScopeOutput))
-            > 0,
+        let output = kAudioDevicePropertyScopeOutput
+        guard try size(id, address(kAudioDevicePropertyStreams, scope: output)) > 0,
           try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
         else { return nil }
-        return Output(name: try name(id), bluetooth: true, current: id == current, routeID: id)
+        let transport = try number(id, kAudioDevicePropertyTransportType)
+        let wireless =
+          transport == kAudioDeviceTransportTypeBluetooth
+          || transport == kAudioDeviceTransportTypeBluetoothLE
+        let selectable =
+          (try? number(id, kAudioDevicePropertyDeviceCanBeDefaultDevice, scope: output)) == 1
+        return Output(
+          name: try name(id), bluetooth: wireless, current: id == current,
+          routeID: id, selectable: selectable)
       }
+    }
+
+    static func setDefault(_ id: AudioObjectID) throws {
+      var property = address(kAudioHardwarePropertyDefaultOutputDevice)
+      var writable = DarwinBoolean(false)
+      var value = id
+      guard AudioObjectIsPropertySettable(system, &property, &writable) == noErr,
+        writable.boolValue,
+        AudioObjectSetPropertyData(
+          system, &property, 0, nil,
+          UInt32(MemoryLayout.size(ofValue: value)), &value) == noErr
+      else { throw ReadError.unavailable }
     }
 
     @MainActor static func observe(_ refresh: @MainActor () -> Void) async {

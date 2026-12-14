@@ -26,6 +26,11 @@
 - [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
 - [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.
 
+## T-011 · 2026-12-14
+
+- Q-003 · The listener prioritizes quick two-ear use on one host at a time. Keep both devices paired and leave multipoint as configured. Choose the listening host explicitly. Start with Mac menu access, then the iPhone system picker and ordinary mode verification. This supersedes the priority order under T-009 and defers the right-only part of T-006. No audio mixing or notification forwarding. Confirm WH or WF when starting XM5 work. Extra effects remain future work.
+- [ACT-008](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) supersede read-only Mac output discovery for explicit actions only. Manual Bluetooth handoffs have worked reliably for the listener. Verify app behavior separately under [A11](project-prompt.md#acceptance-criteria).
+
 ## T-005 and T-006 · 2026-12-13
 
 - Q-003 · Confirmed for T-006. Prioritize reading the active mode directly on iPhone. Measure app recognition with working Bluetooth audio, including right-only use. [Sony's tap assignments](https://helpguide.sony.net/mdr/2999/v1/en/contents/F015_About_the_tap_controls.html) put mode switching on the left and playback on the right by default. Changing gestures is not the requested solution. [A9](project-prompt.md#acceptance-criteria) separates readback from later authorized switching.

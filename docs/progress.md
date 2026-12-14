@@ -4,12 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) met A10 twice on iPhone with both earbuds and multipoint off. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only verification remains open.
-- **Confirmed next action** — No further device action scheduled. Leave Debug 0.1 (12) installed. Keep the two successful [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) results as the baseline.
-- **Recommendations** — First check an ordinary two-ear launch without the tap prompt to isolate the initial read. Then check A9 without the left earbud. Only compare multipoint settings separately if the listener wants to investigate dual-device use.
-- **Blockers and decisions needed** — Further hardware evidence needs user participation. No change to pairing or multipoint requested. No cause established for earlier silence.
-- **Resume here** — See [A6, A9 and A10](project-prompt.md#acceptance-criteria), [ACT-007](design/2026-12-13-T-001-clip.md), [ADR-001](decisions/2026-12-13-T-001-routing.md), [reader](../Sources/PhoneModeReader.swift) and [session](../Sources/PhoneModeChannel.swift).
-- **Verification** — A1–A5 complete. Mac verified all four modes on 2.0.3. iPhone build 12 verified changes to Voice Boost and Background Music and matching manual refreshes. Remaining A6 targets, interruption handling on hardware and A9 switching are unverified.
+- **Current stage** — [T-011](#t-011-quick-access-on-mac) has local Mac coverage. Prioritize daily two-ear use on one host at a time. The listener reports stable manual switching with multipoint off.
+- **Confirmed next action** — Add the iPhone system picker and confirm the observed session output. Keep existing verified mode transactions.
+- **Recommendations** — Verify ordinary two-ear startup without a tap prompt, then revisit XM5 and additional effects. Confirm WH or WF before XM5 work.
+- **Blockers and decisions needed** — No live actions authorized this round. Leave the installed build and Bluetooth settings alone. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
+- **Resume here** — See [acceptance](project-prompt.md#acceptance-criteria), [controller](../Sources/MacController.swift) and [routing](../Sources/SystemAudio.swift).
+- **Verification** — A1–A5 complete. Mac verified four modes on 2.0.3. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice under [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. Ordinary initial read, A6 gaps and A9 remain unverified.
+
+## T-011 Quick access on Mac
+
+- Status **Completed**
+- 2026-12-14 · From clean main at 079a791, implemented [ACT-008](design/2026-12-13-T-001-clip.md) and [A11](project-prompt.md#acceptance-criteria) in the shared window and menu. Separate explicit paired Bluetooth requests, actual default output and verified headset mode. No automatic connection or output changes.
+- [Routing tests](../Tests/RoutingTests.swift) cover ambiguous or stale candidates, permission, delays, cancellation, concurrent choices, rejection and missing readback. The read-only inventory and macOS system report agreed on Clip as default. Inspected menu states and window fixtures. No live connection, mode command or output change. Hardware acceptance remains open.
+- `./scripts/check` passed on macOS with Xcode 26.3, 71 routine tests, lint, both Debug builds and staged documentation checks. Three optional hardware tests skipped.
 
 ## T-010 Record the release naming reminder
 

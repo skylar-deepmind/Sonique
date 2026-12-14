@@ -1,10 +1,12 @@
 import Foundation
 
-struct Output: Sendable {
+struct Output: Equatable, Sendable {
   let name: String
   let bluetooth: Bool
   let current: Bool
   var routeID: UInt32? = nil
+
+  var selectable = true
 
   var matchesClip: Bool {
     guard bluetooth else { return false }
@@ -65,9 +67,13 @@ enum HeadsetRead: Equatable {
   case readOnly(Mode)
   case failure(String)
 
-  var pending: Bool {
+  var changing: Bool {
     if case .switching = self { return true }
-    return self == .loading || self == .retrying
+    return false
+  }
+
+  var pending: Bool {
+    changing || self == .loading || self == .retrying
   }
 
   var confirmed: Mode? {
@@ -96,6 +102,20 @@ enum HeadsetRead: Equatable {
 
 struct ClipState {
   var headset: HeadsetRead = .idle
+  private(set) var outputs: [Output] = []
+  var currentName: String? {
+    let names = outputs.filter(\.current).map(\.name).filter { !$0.isEmpty }
+    return names.isEmpty ? nil : names.joined(separator: "、")
+  }
+
+  func canChoose(_ output: Output) -> Bool {
+    guard output.selectable, output.routeID != nil, !output.name.isEmpty,
+      outputs.contains(output), !output.current
+    else { return false }
+    if output.matchesClip && routeIDs.count != 1 { return false }
+    return outputs.filter { $0.name == output.name && $0.bluetooth == output.bluetooth }.count == 1
+  }
+
   private(set) var routeIDs: Set<UInt32> = []
   private(set) var detection: Detection = .checking
   private(set) var preview: Mode?
@@ -104,10 +124,11 @@ struct ClipState {
     let previous = detection
     let previousIDs = routeIDs
     do {
-      let outputs = try read()
+      outputs = try read()
       detection = Detection(outputs: outputs)
       routeIDs = Set(outputs.filter(\.matchesClip).compactMap(\.routeID))
     } catch {
+      outputs = []
       routeIDs = []
       detection = .failed
     }

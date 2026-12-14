@@ -20,7 +20,7 @@ targets:
       base:
         ENABLE_APP_SANDBOX: YES
         ENABLE_RESOURCE_ACCESS_BLUETOOTH: YES
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取已连接的 LinkBuds Clip 的型号、固件和音效，并在你点按时切换音效。"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "点按时连接已配对的 LinkBuds Clip，读取型号、固件和音效，并按你的选择切换音效。"
   SoniquePhone:
     type: application
     platform: iOS

@@ -4,20 +4,22 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 
 | Platform | Available now |
 | --- | --- |
-| macOS 14+ | Detect available and current outputs. Read and change modes on a verified Clip running firmware 2.0.3. |
+| macOS 14+ | Request a paired Clip connection and select a Mac output. Read and change modes on a verified Clip running firmware 2.0.3. |
 | iOS 17+ | Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
 
 ## Use on Mac
 
-1. Connect one Clip in macOS Bluetooth settings. Open Sonique and choose **读取耳机音效**. Allow Bluetooth access when prompted.
-2. Choose **标准** (Standard), **背景音** (Background Music), **人声增强** (Voice Boost) or **漏音抑制** (Sound Leakage Reduction). A selection appears after the headset confirms its settings. Sonique preserves the background distance.
-3. Click the last reading to refresh after changes from another app or the earbuds. The top refresh button checks the system audio output.
+1. Pair Clip in macOS Bluetooth settings once. Open Sonique or its menu bar waveform. If prompted, use **检查蓝牙** to allow access. Choose **连接 Clip** when disconnected.
+2. Check **Mac 输出**. If Clip appears but is not current, choose **切到 Clip**. Expand the output row to select speakers or another available device. This changes the Mac default media output and can move playing audio. Apps with their own output settings may differ.
+3. With Clip current, choose **读取耳机音效** if needed. Allow Bluetooth access when prompted.
+4. Choose **标准** (Standard), **背景音** (Background Music), **人声增强** (Voice Boost) or **漏音抑制** (Sound Leakage Reduction). A selection appears after the headset confirms its settings. Sonique preserves the background distance.
+5. Click the last reading to refresh after changes from another app or the earbuds. The top refresh button checks the system audio output.
 
-A renamed device can be missed. Only the tested firmware and complete capability set allow changes. If a switch times out, the headset may already have changed. Read again before choosing another mode. Sonique does not change your system output or pair devices.
+A renamed device can be missed. Only the tested firmware and complete capability set allow changes. If a switch times out, the headset may already have changed. Read again before choosing another mode. The new connection and output actions await hardware verification. If Bluetooth connects without an audio output, use macOS Bluetooth settings to connect Clip. Use Sound settings if the default does not change. Sonique never pairs, disconnects another host or automatically requests a connection or output switch. The OS and headphones can still make their own routing choices.
 
 ### Menu bar
 
-Click the waveform in the Mac menu bar to use the same four controls while the main window is closed. Sonique only runs while the app is open. Use **打开 Sonique** to return to the main window or **退出** to quit. After Bluetooth authorization, a returning Clip triggers a fresh read. A transient read may retry once. Mode changes are never retried automatically.
+Click the waveform in the Mac menu bar to use the same four controls while the main window is closed. Sonique only runs while the app is open. Use **打开 Sonique** to return to the main window or **退出** to quit. After Bluetooth authorization, a Clip returning as the default output triggers a fresh read. A transient read may retry once. Mode changes are never retried automatically.
 
 ## Use on iPhone
 

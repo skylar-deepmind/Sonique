@@ -33,12 +33,19 @@ struct SoniqueApp: App {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.scenePhase) private var phase
 
+    private var outputControls: MacOutputControls {
+      MacOutputControls(
+        state: controller.state, link: controller.link,
+        progress: controller.routeProgress, error: controller.routeError,
+        connect: controller.connect, choose: controller.choose)
+    }
+
     var body: some View {
       Group {
         if menu {
           QuickPanel(
             state: controller.state, refresh: controller.refresh, read: controller.read,
-            select: controller.select,
+            select: controller.select, mac: outputControls,
             showWindow: {
               NSApp.activate()
               openWindow(id: "main")
@@ -48,7 +55,8 @@ struct SoniqueApp: App {
             ScrollView {
               Panel(
                 state: controller.state, layout: bounds.size.width < 350 ? .list : .grid,
-                refresh: controller.refresh, select: controller.select, readMode: controller.read
+                refresh: controller.refresh, select: controller.select, readMode: controller.read,
+                mac: outputControls
               )
               .frame(maxWidth: 520).frame(maxWidth: .infinity)
             }.scrollBounceBehavior(.basedOnSize)
