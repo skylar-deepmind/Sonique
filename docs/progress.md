@@ -4,12 +4,12 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-011](#t-011-quick-access-on-mac) and [T-012](#t-012-choose-the-iphone-output) have local builds for explicit two-ear use. The listener reports stable manual switching with multipoint off.
-- **Confirmed next action** — No physical action authorized. Keep iPhone build 12 installed and leave Bluetooth settings unchanged until the listener is ready.
-- **Recommendations** — First verify [A11 and A12](project-prompt.md#acceptance-criteria) in one supervised round. Check Mac connection, output readback and whether switching away stays effective. On iPhone check picker availability and ordinary Debug 13 read, change and refresh without a tap prompt. Stop at the first failure. Later confirm WH or WF before XM5 work and scope additional effects.
-- **Blockers and decisions needed** — Installation, connection, audio interruption and hardware commands require fresh approval. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
-- **Resume here** — [Mac controller](../Sources/MacController.swift), [Bluetooth](../Sources/MacRouting.swift), [system audio](../Sources/SystemAudio.swift), [picker](../Sources/PhoneRoutePicker.swift), [mode reader](../Sources/PhoneModeReader.swift) and [daily flow](design/2026-12-13-T-001-clip.md).
-- **Verification** — A1–A5 complete. Earlier Mac hardware tests verified four modes on 2.0.3. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice in [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. No cause established. A6 gaps, A9, A11 and A12 hardware results remain open.
+- **Current stage** — [T-011](#t-011-quick-access-on-mac) passed [A11](project-prompt.md#acceptance-criteria) in one two-ear trial. The listener reports stable manual switching with multipoint off.
+- **Confirmed next action** — Record the [T-012](#t-012-choose-the-iphone-output) physical build 13 trial. Stop iPhone testing after the failed first read.
+- **Recommendations** — Investigate ordinary iPhone reads before extending effects. Confirm WH or WF before XM5 work.
+- **Blockers and decisions needed** — No further device actions scheduled. Preserve pairing and multipoint. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
+- **Resume here** — [Mac controller](../Sources/MacController.swift), [system audio](../Sources/SystemAudio.swift), [picker](../Sources/PhoneRoutePicker.swift) and [mode reader](../Sources/PhoneModeReader.swift).
+- **Verification** — Mac default output and Standard readback verified after reconnecting. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice in [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. A6 gaps and A9 remain open.
 
 ## T-012 Choose the iPhone output
 
@@ -21,6 +21,11 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 ## T-011 Quick access on Mac
 
 - Status **Completed**
+- 2026-12-14 · Ran the sandboxed app at 7798afd with both earbuds worn. After Bluetooth authorization the current Mac output and connected link agreed. A fresh read showed Standard. A menu bar change to Voice Boost showed pending, then matching readback in both surfaces and an independent menu refresh. An earlier accessibility target expired before submission. Confirmed Standard again before the menu action.
+- With idle output, chose the built-in speaker from the window. The OS reported Clip available and the speaker current. Sonique retained the connected Bluetooth label, cleared the mode and disabled all four tiles. **切到 Clip** restored the default and a fresh Voice Boost read. Verified both defaults independently with the macOS audio inventory. No playback or volume commands.
+- During the phone handoff the Mac transitioned to paired but disconnected. Both surfaces cleared the reading and disabled the four choices. Opening the menu and refreshing did not bring Clip back. All 66 consecutive Mac inventories about two seconds apart showed no Clip output. Sampling cannot rule out brief changes between observations.
+- After the iPhone trial stopped, a single **连接 Clip** action in the menu bar showed connection progress. macOS made Clip the default again without a separate selection. Verified the connected link and Standard readback in both surfaces and the default in the system inventory. No attribution for the intervening mode change. This trial measured system routing, not audible playback or long-term reliability.
+- `./scripts/check` passed with Xcode 26.3, 72 routine tests, lint and both Debug builds. Three opt-in hardware tests skipped. Reviewed staged documentation and whitespace separately.
 - 2026-12-14 · From clean main at 079a791, implemented [ACT-008](design/2026-12-13-T-001-clip.md) and [A11](project-prompt.md#acceptance-criteria) in the shared window and menu. Separate explicit paired Bluetooth requests, actual default output and verified headset mode. No automatic connection or output changes.
 - [Routing tests](../Tests/RoutingTests.swift) cover ambiguous or stale candidates, permission, delays, cancellation, concurrent choices, rejection and missing readback. The read-only inventory and macOS system report agreed on Clip as default. Inspected menu states and window fixtures. No live connection, mode command or output change. Hardware acceptance remains open.
 - `./scripts/check` passed on macOS with Xcode 26.3, 71 routine tests, lint, both Debug builds and staged documentation checks. Three optional hardware tests skipped.
