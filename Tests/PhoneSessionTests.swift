@@ -5,11 +5,12 @@
 
   @MainActor final class SessionFixture {
     let input: InputStream
-    let output = OutputStream.toMemory()
+    let output: OutputStream
     let streams: PhoneModeStreams
     private let sender: OutputStream
 
-    init(change: PhoneModeChange? = nil) throws {
+    init(change: PhoneModeChange? = nil, output: OutputStream = .toMemory()) throws {
+      self.output = output
       var source: InputStream?
       var sink: OutputStream?
       Stream.getBoundStreams(withBufferSize: 4096, inputStream: &source, outputStream: &sink)

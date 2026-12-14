@@ -163,7 +163,7 @@
       PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
       .opening, .openingInput, .openingOutput, .pendingInput,
       .silence, .silentAfterReopen, .reopenFailed, .acknowledged, .incomplete, .otherFrames,
-      .noReply(3),
+      .pendingQuery(4), .noReply(3),
       .invalidReply(5), .changed,
     ] {
       let reader = PhoneModeReader(route: { "clip" }, query: { _, _ in throw reason })
@@ -189,6 +189,8 @@
     #expect(exchange.replies == 0)
     #expect(exchange.mode == nil)
     try exchange.receive(reply([1, 0, 3, 0, 0, 0]))
+    #expect(exchange.timeout == .pendingQuery(1))
+    try exchange.flush { $0.count }
     #expect(exchange.timeout == .noReply(1))
   }
 

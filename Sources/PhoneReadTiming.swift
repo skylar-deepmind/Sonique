@@ -7,7 +7,7 @@
 
     enum Event: String {
       case accessory, opening, input, output, writable, sent, received, reused
-      case pending, budget, retry, verified
+      case pending, budget, retry, resumed, verified
     }
 
     private let start: Instant
@@ -38,6 +38,14 @@
         fields.append("second")
         seen.removeAll()
       }
+    }
+
+    func submitted(_ index: Int, at time: Instant = .now) {
+      fields.append("q\(index)=\(milliseconds(start.duration(to: time)))")
+    }
+
+    func validated(_ index: Int, at time: Instant = .now) {
+      fields.append("r\(index)=\(milliseconds(start.duration(to: time)))")
     }
 
     func report(at end: Instant = .now) -> String {

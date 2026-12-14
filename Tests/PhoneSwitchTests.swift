@@ -49,6 +49,60 @@
     try session.receive(ack.encoded[...])
   }
 
+  @Test(arguments: [false, true])
+  @MainActor func phonePartialFifthQueryResumesOnlyForReadOnlySessions(changing: Bool) throws {
+    let baseline = snapshot(.standard)
+    let change = changing ? PhoneModeChange(previous: baseline, target: .voice) : nil
+    var sink: InputStream?
+    var source: OutputStream?
+    // Four complete GETs and their acknowledgements leave room for part of GET five.
+    Stream.getBoundStreams(withBufferSize: 84, inputStream: &sink, outputStream: &source)
+    let capture = try #require(sink)
+    let session = try SessionFixture(change: change, output: try #require(source))
+    capture.open()
+    defer {
+      session.streams.close()
+      capture.close()
+    }
+    let start = ContinuousClock.now
+    let timing = PhoneReadTiming(start: start, deadline: start.advanced(by: .seconds(10)))
+    session.streams.open(timing: changing ? nil : timing)
+    session.ready()
+    let replies = sample(baseline)
+    for frame in replies.prefix(4) { try session.deliver(frame.encoded) }
+    #expect(session.streams.timeout == .pendingQuery(4))
+    try #require(!session.output.hasSpaceAvailable)
+    var buffer = [UInt8](repeating: 0, count: 256)
+    let prefix = capture.read(&buffer, maxLength: buffer.count)
+    try #require(prefix == 84 && session.output.hasSpaceAvailable)
+    #expect(try session.streams.checkedResult(at: start.advanced(by: .seconds(11))) == nil)
+    #expect(!capture.hasBytesAvailable)
+    #expect(try session.streams.checkedResult() == nil)
+    #expect(try session.streams.checkedResult() == nil)
+    if changing {
+      #expect(!capture.hasBytesAvailable)
+      return
+    }
+    #expect(session.streams.timeout == .noReply(4))
+    let summary = timing.report()
+    #expect(summary.contains("r4=") && summary.contains("resumed="))
+    #expect(summary.components(separatedBy: "q5=").count == 2)
+    try #require(capture.hasBytesAvailable)
+    let remaining = buffer.withUnsafeMutableBufferPointer {
+      capture.read($0.baseAddress!.advanced(by: prefix), maxLength: $0.count - prefix)
+    }
+    try #require(remaining > 0)
+    var decoder = MDRFrame.Decoder()
+    let frames = try buffer.prefix(prefix + remaining).compactMap { try decoder.append($0) }
+    #expect(frames.filter { $0.table == 1 }.count == 4)
+    #expect(
+      frames.filter { $0.table == 12 }.map(\.payload) == [
+        [0, 0], [4, 1], [4, 2], [6, 0], [0xe6, 9],
+      ])
+    for frame in replies.dropFirst(4) { try session.deliver(frame.encoded) }
+    #expect(try session.streams.checkedResult() == baseline.reading)
+  }
+
   @Test(arguments: Mode.allCases, Mode.allCases)
   @MainActor func phoneSwitchNeedsFreshReadAndFullReadback(from: Mode, to: Mode) throws {
     let baseline = snapshot(from)

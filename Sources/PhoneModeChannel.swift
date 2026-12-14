@@ -106,13 +106,26 @@
 
     func checkedResult(at now: ContinuousClock.Instant = .now) throws -> ClipReading? {
       try validate()
-      if active, result == nil, !input.hasBytesAvailable, exchange.beginReadback(at: now) {
-        try flush()
+      if active, result == nil, !input.hasBytesAvailable {
+        if exchange.beginReadback(at: now) {
+          try flush()
+        } else if change == nil, !idle, inputOpened, outputOpened, now < deadline,
+          exchange.replies > 0, exchange.queuedBytes > 0, output.hasSpaceAvailable
+        {
+          // A writable callback may not have arrived yet. Only drain the unsent suffix.
+          try Task.checkCancellation()
+          guard ContinuousClock.now < deadline else { return nil }
+          let before = exchange.queuedBytes
+          do { try flush() } catch { throw PhoneReadFailure.stream }
+          if exchange.queuedBytes < before { timing?.record(.resumed) }
+          if let reading = exchange.reading { result = .success(reading) }
+        }
       }
       return try result?.get()
     }
 
     private func flush() throws {
+      let pending = exchange.queryPending
       defer {
         if exchange.commandStarted {
           change?.failure = exchange.acknowledgedChange ? .verifyingChange : .unconfirmed
@@ -122,6 +135,9 @@
         output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
       }
       if let sent = exchange.submittedAt { timing?.record(.sent, at: sent) }
+      if pending, !exchange.queryPending, exchange.replies > 0 {
+        timing?.submitted(exchange.replies + 1)
+      }
     }
 
     func silent(at now: ContinuousClock.Instant) -> Bool {
@@ -163,7 +179,9 @@
             if idle {
               try exchange.receiveWhileIdle(buffer.prefix(size))
             } else {
+              let previous = exchange.replies
               try exchange.receive(buffer.prefix(size))
+              if exchange.replies > previous { timing?.validated(exchange.replies) }
             }
           } catch ClipFailure.inconsistent {
             throw PhoneReadFailure.changed

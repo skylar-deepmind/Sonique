@@ -6,6 +6,7 @@
     case identity, session, lostAccessory, stream, notSent, finalAck
     case opening, openingInput, openingOutput, pendingInput
     case silence, silentAfterReopen, reopenFailed, acknowledged, incomplete, otherFrames
+    case pendingQuery(Int)
     case noReply(Int)
     case invalidReply(Int)
     case changed, unconfirmed, tooLate, beforeChange, verifyingChange
@@ -28,7 +29,8 @@
       case .acknowledged: "只收到通信确认，未收到版本回复。"
       case .incomplete: "收到数据，但未能读出完整回复。"
       case .otherFrames: "收到其他消息，未收到版本回复。"
-      case .noReply(let count): "读取超时，已核对 \(count)/7 项。"
+      case .pendingQuery(let count): "已核对 \(count)/7 项，第 \(count + 1) 项查询未能完整发出。"
+      case .noReply(let count): "已核对 \(count)/7 项，等待第 \(count + 1) 项完整回复超时。"
       case .invalidReply(let count): "耳机回复未通过校验，已核对 \(count)/7 项。"
       case .changed: "读取时音效状态不一致，请重试。"
       case .unconfirmed: "未能确认切换，耳机音效可能已变化。请重新读取。"
@@ -226,6 +228,8 @@
 
     var reading: ClipReading? { outbound.isEmpty ? transaction.reading : nil }
     var mode: Mode? { reading?.mode }
+    var queryPending: Bool { requestRemaining > 0 }
+    var queuedBytes: Int { outbound.count }
     var nextSequence: UInt8 { transaction.nextSequence }
     var acknowledgedChange: Bool { transaction.settling || transaction.timeout == .readbackTimeout }
 
@@ -253,7 +257,7 @@
     var timeout: PhoneReadFailure {
       if transaction.reading != nil { return .finalAck }
       if !transaction.sampling { return .unconfirmed }
-      if requestRemaining > 0 && replies == 0 { return .notSent }
+      if queryPending { return replies == 0 ? .notSent : .pendingQuery(replies) }
       if replies > 0 { return .noReply(replies) }
       if receivedOther { return .otherFrames }
       if receivedAck { return .acknowledged }
