@@ -20,6 +20,7 @@
     case identity, session, lostAccessory, stream, notSent, finalAck
     case opening, openingInput, openingOutput, pendingInput
     case silence, silentAfterReopen, reopenFailed, acknowledged, incomplete, otherFrames
+    case earlyInput, mixedInput
     case pendingQuery(Int)
     case noReply(Int, PhoneReplyInput = .silent)
     case invalidReply(Int)
@@ -43,6 +44,8 @@
       case .acknowledged: "只收到通信确认，未收到版本回复。"
       case .incomplete: "收到数据，但未能读出完整回复。"
       case .otherFrames: "收到其他消息，未收到版本回复。"
+      case .earlyInput: "查询发完前收到过数据，之后未收到版本回复。"
+      case .mixedInput: "收到通信确认和其他消息，未收到版本回复。"
       case .pendingQuery(let count): "已核对 \(count)/7 项，第 \(count + 1) 项查询未能完整发出。"
       case .noReply(let count, let input):
         "已核对 \(count)/7 项，第 \(count + 1) 项超时，\(input.message)。"
@@ -233,6 +236,8 @@
     private var receivedBytes = false
     private var receivedAck = false
     private var receivedOther = false
+    private var earlyInput = false
+    private var framePredatesRequest = false
     private(set) var submittedAt: ContinuousClock.Instant?
     private(set) var lastQueryAt: ContinuousClock.Instant?
 
@@ -282,19 +287,25 @@
         if receivedOther { return .noReply(replies, .other) }
         return .noReply(replies, receivedAck ? .acknowledgement : .incomplete)
       }
+      if decoder.hasPartialFrame && receivedBytes { return .incomplete }
+      if receivedOther && receivedAck { return .mixedInput }
       if receivedOther { return .otherFrames }
       if receivedAck { return .acknowledged }
       if receivedBytes { return .incomplete }
+      if earlyInput { return .earlyInput }
       return .silence
     }
 
     mutating func receive(_ bytes: ArraySlice<UInt8>) throws {
       if !bytes.isEmpty { receivedBytes = true }
       for byte in bytes {
+        if byte == MDRFrame.startMarker { framePredatesRequest = false }
         guard let frame = try decoder.append(byte) else { continue }
         guard transaction.reading == nil else { throw ClipFailure.inconsistent }
+        let early = framePredatesRequest
+        framePredatesRequest = false
         if frame.table == 1 && frame.payload.isEmpty
-          && (replies == 0 || frame.sequence == transaction.nextSequence)
+          && !early && frame.sequence == transaction.nextSequence
         {
           receivedAck = true
         } else {
@@ -306,6 +317,7 @@
         let advances =
           sendsRequest || candidate.reading != nil || (candidate.settling && !transaction.settling)
         if advances && requestRemaining > 0 { throw ClipFailure.inconsistent }
+        if advances && early { throw ClipFailure.malformed }
         for reply in response {
           if transaction.sampling && !candidate.sampling && reply.table == 12 {
             firstCommandOffset = outbound.count
@@ -357,16 +369,22 @@
           firstCommandOffset = count > offset ? nil : offset - count
         }
         outbound.removeFirst(count)
-        if readOnly, requestRemaining > 0, count >= requestRemaining, replies > 0 {
+        if requestRemaining > 0, count >= requestRemaining {
+          // A frame already in progress cannot be a response to this request.
+          framePredatesRequest = decoder.hasPartialFrame
+          let now = ContinuousClock.now
+          if replies == 0 {
+            earlyInput = receivedBytes || framePredatesRequest
+            submittedAt = now
+          }
           // Only classify input consumed after the current query finished local submission.
-          lastQueryAt = .now
+          lastQueryAt = now
           receivedBytes = false
           receivedAck = false
           receivedOther = false
         }
         requestRemaining = max(0, requestRemaining - count)
       }
-      if submittedAt == nil { submittedAt = .now }
     }
   }
 #endif

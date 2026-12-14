@@ -58,6 +58,50 @@
     }
   }
 
+  @Test func phoneCannotValidateAReplyThatStartedBeforeSubmission() throws {
+    let version = reply([1, 0, 3, 0, 0, 0])
+    for split in 1..<version.count {
+      var exchange = PhoneModeExchange()
+      try exchange.flush { $0.count - 1 }
+      try exchange.receive(version.prefix(split))
+      try exchange.flush { $0.count }
+      #expect(throws: ClipFailure.malformed) {
+        try exchange.receive(version.dropFirst(split))
+      }
+      #expect(exchange.replies == 0 && !exchange.queryPending)
+    }
+  }
+
+  @Test func phoneIdentifiesWhenUnrelatedInputArrivedDuringStartup() throws {
+    let notice = MDRFrame(table: 14, sequence: 1, payload: [1]).encoded
+    let ack = MDRFrame(table: 1, sequence: 1, payload: []).encoded
+    var before = PhoneModeExchange()
+    try before.receive(notice[...])
+    try before.flush { $0.count }
+    var after = PhoneModeExchange()
+    try after.flush { $0.count }
+    try after.receive(notice[...])
+    #expect(before.timeout == .earlyInput)
+    #expect(after.timeout == .otherFrames)
+    try after.receive(ack[...])
+    #expect(after.timeout == .mixedInput)
+    try after.receive([0x3e])
+    #expect(after.timeout == .incomplete)
+  }
+
+  @Test func phoneAllowsFreshFrameAfterPartialStartupInput() throws {
+    let notice = MDRFrame(table: 14, sequence: 1, payload: [1]).encoded
+    for finishNotice in [false, true] {
+      var session = PhoneModeExchange()
+      try session.receive(notice.prefix(3))
+      try session.flush { $0.count }
+      if finishNotice { try session.receive(notice.dropFirst(3)) }
+      try session.receive(reply([1, 0, 3, 0, 0, 0]))
+      #expect(session.replies == 1 && session.queryPending)
+      #expect(session.mode == nil)
+    }
+  }
+
   @Test(arguments: [true, false])
   @MainActor func phoneWaitsForBothDirectionsBeforeFirstQuery(inputFirst: Bool) throws {
     let input = InputStream(data: Data())
@@ -172,7 +216,7 @@
       PhoneReadFailure.identity, .session, .lostAccessory, .stream, .notSent, .finalAck,
       .opening, .openingInput, .openingOutput, .pendingInput,
       .silence, .silentAfterReopen, .reopenFailed, .acknowledged, .incomplete, .otherFrames,
-      .pendingQuery(4), .noReply(3),
+      .earlyInput, .mixedInput, .pendingQuery(4), .noReply(3),
       .invalidReply(5), .changed,
     ] {
       let reader = PhoneModeReader(route: { "clip" }, query: { _, _ in throw reason })
@@ -194,7 +238,7 @@
     try exchange.receive(ack.dropFirst(2))
     #expect(exchange.timeout == .acknowledged)
     try exchange.receive(MDRFrame(table: 14, sequence: 0, payload: [1]).encoded[...])
-    #expect(exchange.timeout == .otherFrames)
+    #expect(exchange.timeout == .mixedInput)
     #expect(exchange.replies == 0)
     #expect(exchange.mode == nil)
     try exchange.receive(reply([1, 0, 3, 0, 0, 0]))

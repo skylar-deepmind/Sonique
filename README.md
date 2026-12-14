@@ -47,6 +47,8 @@ Debug 15 differentiates a query that did not finish sending from a query awaitin
 
 Debug 16 sends each read-only query and acknowledgement in separate stream writes. If a later query times out after submission, the message distinguishes silence, a communication acknowledgement, other messages, incomplete data and unread input. For example, **第 5 项超时，只收到通信确认** means the app still lacks the background setting. The original ten-second limit and change safeguards remain in place. One ordinary first read on iPhone passed all seven checks in 1.19 seconds. After switching to Mac and back, the phone received other messages but did not verify the version. Handoffs remain unreliable. See [read diagnostics](docs/decisions/2026-12-13-T-001-routing.md#build-16--separate-read-frames-and-classify-input-after-submission).
 
+Debug 17 distinguishes input seen only before the version query finished sending from a communication acknowledgement accompanied by other messages. A reply that began before the corresponding request finished sending cannot confirm a check or advance a change. This protection has been tested locally. See [request boundaries](docs/decisions/2026-12-13-T-001-routing.md#build-17--input-at-the-request-boundary).
+
 For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 
 ## Run locally

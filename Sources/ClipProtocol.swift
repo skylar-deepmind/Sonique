@@ -8,6 +8,7 @@
 
   // MDR uses byte stuffing around a length-prefixed message and an additive checksum.
   struct MDRFrame: Equatable {
+    static let startMarker: UInt8 = 0x3e
     static let terminator: UInt8 = 0x3c
     let table: UInt8
     let sequence: UInt8
@@ -16,7 +17,7 @@
     var encoded: [UInt8] {
       let size = UInt32(payload.count).bigEndian
       let content = [table, sequence] + withUnsafeBytes(of: size) { Array($0) } + payload
-      var bytes: [UInt8] = [0x3e]
+      var bytes: [UInt8] = [Self.startMarker]
       for byte in content + [content.reduce(0, &+)] {
         if (0x3c...0x3e).contains(byte) {
           bytes += [0x3d, byte ^ 0x10]
@@ -34,7 +35,7 @@
       var hasPartialFrame: Bool { inside }
 
       mutating func append(_ byte: UInt8) throws -> MDRFrame? {
-        if byte == 0x3e {
+        if byte == MDRFrame.startMarker {
           packet.removeAll(keepingCapacity: true)
           inside = true
           escape = false

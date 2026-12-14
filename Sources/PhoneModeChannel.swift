@@ -27,7 +27,8 @@
     var deadlineFailure: PhoneReadFailure {
       let reason = timeout
       switch reason {
-      case .silence where input.hasBytesAvailable: return .pendingInput
+      case .silence, .earlyInput, .mixedInput, .otherFrames, .acknowledged, .incomplete:
+        return input.hasBytesAvailable ? .pendingInput : reason
       case .noReply(let count, _) where input.hasBytesAvailable: return .noReply(count, .pending)
       default: return reason
       }

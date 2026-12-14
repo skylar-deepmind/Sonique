@@ -274,6 +274,18 @@
     #expect(session.reading == nil)
   }
 
+  @Test @MainActor func phoneSwitchRejectsSplitAckThatStartedBeforeCommand() throws {
+    let change = PhoneModeChange(previous: snapshot(.voice), target: .background)
+    var session = PhoneModeExchange(change: change)
+    try receive(change.previous, into: &session)
+    let ack = MDRFrame(table: 1, sequence: 0, payload: []).encoded
+    try session.receive(ack.prefix(3))
+    #expect(try drain(&session).map(\.payload) == [[0xe8, 6, 1]])
+    #expect(throws: ClipFailure.malformed) { try session.receive(ack.dropFirst(3)) }
+    #expect(try drain(&session).isEmpty)
+    #expect(!session.acknowledgedChange && session.reading == nil)
+  }
+
   @Test @MainActor func phoneSwitchLeavesTimeForReadbackEvenWhenOutputStalls() throws {
     let change = PhoneModeChange(previous: snapshot(.voice), target: .background)
     var session = PhoneModeExchange(change: change)

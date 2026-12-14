@@ -19,6 +19,9 @@
     ]
     #if DEBUG
       mobileCases += [
+        (.grid, "phone-input-early", .failure(PhoneReadFailure.earlyInput.message)),
+        (.list, "phone-input-mixed", .failure(PhoneReadFailure.mixedInput.message)),
+        (.compact, "phone-input-other", .failure(PhoneReadFailure.otherFrames.message)),
         (.grid, "phone-query-partial", .failure(PhoneReadFailure.pendingQuery(4).message)),
         (.list, "phone-query-timeout", .failure(PhoneReadFailure.noReply(4).message)),
         (.grid, "phone-query-ack", .failure(PhoneReadFailure.noReply(4, .acknowledgement).message)),

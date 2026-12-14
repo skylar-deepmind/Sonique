@@ -298,6 +298,31 @@
     }
   }
 
+  @Test @MainActor func phoneEarlyNotificationPreventsReplacementAndCannotConfirmVersion() throws {
+    let start = ContinuousClock.now
+    let deadline = start.advanced(by: .seconds(10))
+    let attempt = PhoneModeAttempt(deadline: deadline)
+    defer { attempt.close() }
+    let session = try SessionFixture()
+    _ = try attempt.poll(at: start, connectionID: 1) { session.streams }
+    session.streams.stream(session.input, handle: .openCompleted)
+    try session.deliver(MDRFrame(table: 14, sequence: 1, payload: [1]).encoded)
+    session.streams.stream(session.output, handle: .openCompleted)
+    #expect(session.streams.deadlineFailure == .earlyInput)
+    for delay in [4, 5] {
+      _ = try attempt.poll(at: start.advanced(by: .seconds(delay)), connectionID: 1) {
+        throw PhoneReadFailure.session
+      }
+    }
+    #expect(!attempt.reopened && session.input.streamStatus != .closed)
+    let ack = MDRFrame(table: 1, sequence: 0, payload: [])
+    #expect(session.sent == Data(ClipQuery().request.encoded + ack.encoded))
+    try session.deliver([0x3e], signal: false)
+    #expect(throws: PhoneReadFailure.pendingInput) {
+      try attempt.poll(at: deadline, connectionID: 1) { throw PhoneReadFailure.session }
+    }
+  }
+
   @Test @MainActor func phoneNeverReplacesOnInputOrPartialSetup() throws {
     let cases: [[UInt8]] = [
       [], [0x3e], MDRFrame(table: 1, sequence: 1, payload: []).encoded,
