@@ -486,6 +486,46 @@
     #expect(releases == 2)
   }
 
+  @Test @MainActor func phoneHandoffsToSameRouteRequireFreshModeEachTime() async {
+    @MainActor final class Route { var id: String? = "clip" }
+    let output = Route()
+    var releases = 0
+    var attempts = 0
+    let timeout = PhoneReadFailure.noReply(4, .acknowledgement)
+    let reader = PhoneModeReader(
+      route: { output.id }, releaseSession: { releases += 1 },
+      query: { _, change in
+        #expect(change == nil)
+        attempts += 1
+        if attempts == 2 { throw timeout }
+        return snapshot(attempts == 1 ? .voice : .standard, id: attempts)
+      })
+    reader.refresh(active: true)
+    reader.read()
+    await reader.waitUntilIdle()
+    #expect(reader.status == .result(.voice))
+    for round in 1...2 {
+      output.id = nil
+      reader.refresh(active: true)
+      #expect(reader.status == .idle && !reader.status.canChange)
+      reader.refresh(active: false)
+      output.id = "clip"
+      reader.refresh(active: true)
+      reader.readOnFirstActivation()
+      reader.select(.background)
+      await reader.waitUntilIdle()
+      #expect(reader.status == .idle && attempts == round)
+      reader.read()
+      await reader.waitUntilIdle()
+      if round == 1 {
+        #expect(reader.status == .failure(timeout.message))
+        #expect(!reader.status.canChange && reader.status.confirmed == nil)
+      }
+    }
+    #expect(reader.status == .result(.standard))
+    #expect(attempts == 3 && releases == 3)
+  }
+
   @Test @MainActor func phoneStandbyExpiresWithoutFurtherInput() async throws {
     let session = try SessionFixture()
     let standby = PhoneModeStandby()
