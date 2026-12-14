@@ -23,7 +23,9 @@ Click the waveform in the Mac menu bar to use the same four controls while the m
 
 ## Use on iPhone
 
-Tap the purple output icon beside **当前输出** and choose LinkBuds Clip if listed. If the list does not appear, use Control Center. If Clip is missing, connect it in Settings → Bluetooth. Return to Sonique and check the output name. Refresh if necessary. iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app.
+If Clip is still connected to Mac, start in Settings → Bluetooth on iPhone and tap Clip. Otherwise try the purple output icon beside **当前输出** or Control Center. If Clip is missing, use Bluetooth settings. Return to Sonique and check the output name. Refresh if necessary.
+
+iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app. In a [physical build 13 trial](docs/progress.md#t-012-choose-the-iphone-output), the picker opened without listing Clip while it was connected to Mac. After connection in Settings, Sonique showed Clip as the current output but received no data on its first mode read.
 
 With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
 

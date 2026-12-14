@@ -194,7 +194,15 @@
       let now = start.advanced(by: .seconds(pending ? 4 : 7))
       _ = try attempt.poll(at: now, connectionID: 3) { throw PhoneReadFailure.session }
       #expect(first.input.streamStatus != .closed)
-      #expect(first.streams.deadlineFailure == (pending ? .pendingInput : .silence))
+      let expected = pending ? PhoneReadFailure.pendingInput : .silence
+      #expect(first.streams.deadlineFailure == expected)
+      #expect(throws: expected) {
+        try attempt.poll(at: start.advanced(by: .seconds(10)), connectionID: 3) {
+          throw PhoneReadFailure.session
+        }
+      }
+      #expect(!attempt.reopened)
+      #expect(first.sent == Data(ClipQuery().request.encoded))
     }
   }
 
