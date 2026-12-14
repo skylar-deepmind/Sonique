@@ -72,6 +72,10 @@ struct SoniqueApp: App {
   private struct PhonePanel: View {
     @State private var state = ClipState()
     @State private var details = PhoneReader()
+    @AppStorage("clipShortcutEnabled") private var shortcutEnabled = false
+    @State private var handoff = PhoneHandoff()
+    @State private var showingSetup = false
+    @Environment(\.openURL) private var openURL
     #if DEBUG
       private static let modeFirst = ProcessInfo.processInfo.arguments.contains(
         "-SoniqueReadModeOnce")
@@ -90,7 +94,11 @@ struct SoniqueApp: App {
             state: state,
             layout: typeSize.isAccessibilitySize || bounds.size.width < 350 ? .list : .grid,
             refresh: refresh, select: select,
-            phoneMode: modeAction, phoneStatus: details.status,
+            phoneMode: modeAction,
+            connection: Panel.PhoneConnection(
+              handoff: handoff, configured: shortcutEnabled, connect: connect,
+              configure: { showingSetup = true }),
+            phoneStatus: details.status,
             readDetails: {
               refresh()
               details.update(current: state.singleClipOutput, force: true)
@@ -100,6 +108,21 @@ struct SoniqueApp: App {
         }.background(Panel.backdrop.ignoresSafeArea()).scrollBounceBehavior(.basedOnSize)
       }
       .task { await SystemAudio.observe(refresh) }
+      .sheet(isPresented: $showingSetup) {
+        PhoneConnectionSetup(configured: shortcutEnabled) { enabled in
+          shortcutEnabled = enabled
+          handoff = PhoneHandoff()
+        }
+      }
+      .onOpenURL { url in
+        if handoff.handle(url), phase == .active { refresh() }
+      }
+      .task(id: handoff.request?.id) {
+        guard let request = handoff.request else { return }
+        do { try await Task.sleep(until: request.deadline, clock: .continuous) } catch { return }
+        guard handoff.request?.id == request.id, phase == .active else { return }
+        refresh()
+      }
       .onChange(of: phase, initial: startImmediately) { _, new in
         if new == .active { refresh() }
         if new == .background { details.update(current: false) }
@@ -107,6 +130,19 @@ struct SoniqueApp: App {
           if new == .active { modes.readOnFirstActivation() }
           if new != .active { modes.refresh(active: false) }
         #endif
+      }
+    }
+
+    private func connect() {
+      guard phase == .active, !showingSetup else { return }
+      refresh()
+      guard
+        let request = handoff.begin(
+          enabled: shortcutEnabled, active: phase == .active, output: state,
+          busy: modeAction?.status.pending == true)
+      else { return }
+      openURL(request.url) { accepted in
+        handoff.opened(request.id, accepted: accepted)
       }
     }
 
@@ -143,6 +179,7 @@ struct SoniqueApp: App {
 
     private func refresh() {
       state.refresh(using: SystemAudio.read)
+      if phase == .active { handoff.observe(state) }
       #if DEBUG
         modes.refresh(active: phase == .active && state.singleClipOutput)
         if Self.modeFirst && state.singleClipOutput { return }

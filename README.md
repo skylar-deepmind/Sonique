@@ -5,7 +5,7 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 | Platform | Available now |
 | --- | --- |
 | macOS 14+ | Request a paired Clip connection and select a Mac output. Read and change modes on a verified Clip running firmware 2.0.3. |
-| iOS 17+ | Show the current session output and offer the system picker. Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
+| iOS 17+ | Show the current session output and offer the system picker or a configured shortcut. Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
 
 ## Use on Mac
 
@@ -23,7 +23,9 @@ Click the waveform in the Mac menu bar to use the same four controls while the m
 
 ## Use on iPhone
 
-If Clip is still connected to Mac, start in Settings → Bluetooth on iPhone and tap Clip. Otherwise try the purple output icon beside **当前输出** or Control Center. If Clip is missing, use Bluetooth settings. Return to Sonique and check the output name. Refresh if necessary.
+For one-tap requests in build 18, pair and connect Clip to iPhone first. Tap **设置一键连接**. Create a shortcut named **Sonique Clip** with just **Change Playback Destination** (更改播放位置) set to LinkBuds Clip. Return and tap **已设置，启用一键连接**. Check the action before enabling it. Sonique runs the shortcut by name and cannot inspect its contents. Use the sliders button to review or disable the integration.
+
+When listening elsewhere, tap **连接 Clip** once. Shortcuts may open briefly. Check **当前输出** on return. If the output stays unchanged, try the purple output icon or tap Clip in Settings → Bluetooth. The request can interrupt playback. Launching or refreshing Sonique never requests a transfer.
 
 iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app. In a [physical build 13 trial](docs/progress.md#t-012-choose-the-iphone-output), the picker opened without listing Clip while it was connected to Mac. After connection in Settings, Sonique showed Clip as the current output but received no data on its first mode read.
 

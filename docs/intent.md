@@ -2,7 +2,7 @@
 
 ## Users and outcomes
 
-The current priority under [Q-003](decisions.md#t-011--2026-12-14) is listening with both earbuds. Let the listener choose Mac or iPhone on demand, see the actual output and adjust verified modes. Keep Sonique from automatically taking the connection back. XM5 and more effects come later.
+The current priority under [Q-003](decisions.md#t-013--2026-12-14) is listening with both earbuds. Offer a single tap in Sonique on iPhone after initial setup. Let the listener choose Mac or iPhone on demand, see the actual output and adjust verified modes. Keep Sonique from automatically taking the connection back. XM5 and more effects come later.
 
 ### Earlier use case · right-only work deferred
 

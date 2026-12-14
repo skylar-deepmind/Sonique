@@ -29,8 +29,10 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: Config/PhoneDebug.plist
-          CURRENT_PROJECT_VERSION: 17
+          CURRENT_PROJECT_VERSION: 18
           INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取当前 LinkBuds Clip 的电量、固件版本和音效，并在你点按时切换音效。"
+        Release:
+          INFOPLIST_FILE: Config/PhoneRelease.plist
       base:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取当前 LinkBuds Clip 的电量和固件版本，不会更改耳机设置。"

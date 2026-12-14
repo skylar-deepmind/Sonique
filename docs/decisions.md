@@ -26,6 +26,11 @@
 - [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
 - [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.
 
+## T-013 · 2026-12-14
+
+- Q-003 · The listener wants to request Clip from inside Sonique on iPhone without repeated Control Center navigation. This revises the T-011 iPhone entry point only. Keep the system picker and Settings fallback. Continue [T-012](progress.md#t-012-choose-the-iphone-output) independently.
+- [ACT-010](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) use an optional shortcut configured on the phone. The physical result must be verified separately under [A13](project-prompt.md#acceptance-criteria).
+
 ## T-011 · 2026-12-14
 
 - Q-003 · The listener prioritizes quick two-ear use on one host at a time. Keep both devices paired and leave multipoint as configured. Choose the listening host explicitly. Start with Mac menu access, then the iPhone system picker and ordinary mode verification. This supersedes the priority order under T-009 and defers the right-only part of T-006. No audio mixing or notification forwarding. Confirm WH or WF when starting XM5 work. Extra effects remain future work.

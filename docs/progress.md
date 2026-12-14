@@ -4,12 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-011](#t-011-quick-access-on-mac) passed [A11](project-prompt.md#acceptance-criteria) in one two-ear trial. [T-012](#t-012-choose-the-iphone-output) confirmed iPhone output after the Settings fallback. Debug 16 passed one ordinary read, then failed at the first version query after switching back from Mac.
-- **Confirmed next action** — Leave Debug 16 on the phone. The first handoff failure ended the trial. Debug 17 is local only. No further device action authorized.
-- **Recommendations** — At the next authorized handoff, record the first on-device result from Debug 17. If it fails at version discovery, check early-only input, acknowledgements and other messages separately. Keep the earlier 4/7 failures separate. Revisit repeated handoffs, changes and refresh only with fresh approval. Confirm WH or WF before XM5 work.
+- **Current stage** — [T-013](#t-013-request-clip-from-sonique-on-iphone) Debug 18 is installed. The listener reports setup complete and continued difficulty reading data. [T-012](#t-012-choose-the-iphone-output) mode reliability remains the priority alongside checking the actual shortcut handoff.
+- **Confirmed next action** — Investigate the failed read locally. Keep the current build on iPhone. No further device action authorized.
+- **Recommendations** — Separate a changed output from an already current Clip and record the exact failed step. Distinguish version silence, other messages and a fifth-query timeout before changing recovery. Check the Mac release and single-tap return under A13 with the listener. Confirm WH or WF before XM5 work.
 - **Blockers and decisions needed** — New trials need the listener. Preserve pairing and multipoint. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
-- **Resume here** — [Mac controller](../Sources/MacController.swift), [system audio](../Sources/SystemAudio.swift), [picker](../Sources/PhoneRoutePicker.swift) and [mode reader](../Sources/PhoneModeReader.swift).
-- **Verification** — Mac default output and Standard readback verified after reconnecting. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice in [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. A12 remains open. The initial trials on builds 13 and 15 received no input. Builds 14 and 15 both reached 4/7 on separate trials. Only the latter confirms local submission of query five in those failures. Build 16 passed that step in 39 ms. A6 gaps and A9 remain open.
+- **Resume here** — [Handoff](../Sources/PhoneHandoff.swift), [phone panel](../App/SoniqueApp.swift), [mode channel](../Sources/PhoneModeChannel.swift), [mode reader](../Sources/PhoneModeReader.swift) and [Mac controller](../Sources/MacController.swift).
+- **Verification** — [T-011](#t-011-quick-access-on-mac) passed A11 once. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice with a tap prompt. Debug 16 passed one ordinary read then failed at version discovery after handoff. Builds 14 and 15 reached 4/7 separately. A6 gaps, A9, A12 and A13 remain open.
+
+## T-013 Request Clip from Sonique on iPhone
+
+- Status **In progress** — Verify the one-tap transfer and Mac release under [A13](project-prompt.md#acceptance-criteria).
+- 2026-12-14 · From clean main at d714d83, added optional [shortcut requests](../Sources/PhoneHandoff.swift), setup, route observation and failure handling in Debug 18 and the Release target. Kept the picker, explicit mode read and build 17 transaction guards. No signed shortcut distributed. The listener configured the shortcut on iPhone.
+- [Tests](../Tests/PhoneHandoffTests.swift) covered inactive, busy, ambiguous and duplicate requests, URL contents, errors, cancellation, stale and foreign callbacks, timeout and delayed route observation. On iOS 18.6 Simulator, checked setup, opt-out, the main button and large accessibility text. A missing shortcut returned a real error callback with the speaker still shown and all four modes disabled. Verified the system action label **更改播放位置**. No simulated Bluetooth success inferred.
+- Xcode 26.3 · `./scripts/check` passed with 88 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks. Verified both callback schemes, Release exclusions and the signed Debug app. Verified physical update from 16 to 18 and normal launch. No operator-initiated route, mode, pairing or multipoint changes. The listener reported a failed read after setup. No console trace collected.
 
 ## T-012 Choose the iPhone output
 

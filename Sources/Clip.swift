@@ -91,7 +91,7 @@ struct ClipState {
     case .failed: "无法读取音频输出，请刷新。"
     case .current where singleClipOutput: nil
     case .current: "请只选择 Clip 作为输出。"
-    case .available, .missing: "也可从控制中心选择输出。找不到 Clip 时，请在「设置 → 蓝牙」中连接。"
+    case .available, .missing: "找不到 Clip 时，可在「设置 → 蓝牙」中连接。"
     }
   }
 
