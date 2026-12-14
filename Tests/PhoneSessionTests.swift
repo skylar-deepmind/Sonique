@@ -37,6 +37,53 @@
     }
   }
 
+  @Test @MainActor func phoneTimingSeparatesLateSubmissionFromAReplacement() throws {
+    let start = ContinuousClock.now.advanced(by: .seconds(-4))
+    let deadline = start.advanced(by: .seconds(10))
+    let timing = PhoneReadTiming(start: start, deadline: deadline)
+    let attempt = PhoneModeAttempt(deadline: deadline, timing: timing)
+    defer { attempt.close() }
+    let first = try SessionFixture()
+    func tick(_ offset: Int) throws {
+      _ = try attempt.poll(
+        at: start.advanced(by: .milliseconds(offset)),
+        connectionID: offset == 0 ? nil : 27
+      ) { first.streams }
+    }
+    try tick(0)
+    try tick(3500)
+    try tick(3700)
+    first.ready()
+    first.ready()
+    try tick(5900)
+    try tick(6100)
+    try tick(9000)
+    #expect(throws: PhoneReadFailure.silence) { try tick(10000) }
+    #expect(!attempt.reopened)
+    #expect(first.sent == Data(ClipQuery().request.encoded))
+    let line = timing.report(at: deadline)
+    #expect(line.hasPrefix("Sonique read ms: accessory=3500 opening=3700 output="))
+    #expect(line.components(separatedBy: " sent=").count == 2)
+    #expect(line.hasSuffix("budget=6100 left=3900 check=5900 end=10000"))
+    #expect(!line.contains("received=") && !line.contains("retry="))
+  }
+
+  @Test @MainActor func phoneTimingRecordsTheFirstEventPerSessionOnly() {
+    let start = ContinuousClock.now
+    let timing = PhoneReadTiming(start: start, deadline: start.advanced(by: .seconds(10)))
+    for (offset, event) in [
+      (0, PhoneReadTiming.Event.accessory), (10, .input), (11, .input), (12, .output),
+      (20, .sent), (3020, .retry), (3820, .opening), (3840, .sent), (4000, .received),
+      (4001, .received), (5000, .verified),
+    ] {
+      timing.record(event, at: start.advanced(by: .milliseconds(offset)))
+    }
+    #expect(
+      timing.report(at: start.advanced(by: .seconds(5)))
+        == "Sonique read ms: accessory=0 input=10 output=12 sent=20 left=9980 retry=3020 left=6980 second opening=3820 sent=3840 left=6160 received=4000 verified=5000 end=5000"
+    )
+  }
+
   @Test @MainActor func phoneLateServiceMustRemainAvailableBeforeOpening() throws {
     let start = ContinuousClock.now
     let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))

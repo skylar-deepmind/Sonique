@@ -41,6 +41,8 @@ If the mode service appears after the read starts, iPhone Debug build 8 checks f
 
 Sonique waits for both communication streams to open. During a read only, three seconds of silence after the first query can trigger one fresh app session on the same Clip within the original 10 seconds. Debug build 11 tries the alternate sequence number on that new session's first query. This experimental recovery leaves Bluetooth pairing and the audio route alone. Any incoming data prevents another session. A count such as **已核对 3/7 项** reports progress through the checks. **上次读取的音效** and its selected tile show the last verified mode.
 
+On iPhone Debug 0.1 (14), a mode read prints one local timing summary to the attached development console. No launch flag is required. Values are milliseconds since the read began. The summary distinguishes accessory discovery, stream setup, first submission, first incoming data, the last recovery check, any replacement and verified completion. It contains no device identifiers or packet data. See [timing interpretation](docs/decisions/2026-12-13-T-001-routing.md#t-012--iphone-read-timing).
+
 For a local Debug comparison, the launch argument `-SoniqueReadModeOnce` requests one mode read at first activation with Clip already selected. It skips automatic battery and firmware reads for that launch and prints the outcome without identifiers. Returning to the foreground never repeats the request. Launch normally to restore automatic information reads and manual mode reads.
 
 ## Run locally

@@ -9,6 +9,7 @@
     private var wake: () -> Void
     private var change: PhoneModeChange?
     private var idle = false
+    private var timing: PhoneReadTiming?
     private var exchange: PhoneModeExchange
     private var active = false
     private var inputOpened = false
@@ -47,8 +48,14 @@
 
     var nextSequence: UInt8 { exchange.nextSequence }
 
-    func open(recoveringWith sequence: UInt8? = nil) {
-      guard !active else { return }
+    func open(recoveringWith sequence: UInt8? = nil, timing: PhoneReadTiming? = nil) {
+      self.timing = timing
+      guard !active else {
+        // A retained session has already flushed the new query during resume.
+        timing?.record(.reused)
+        if let sent = exchange.submittedAt { timing?.record(.sent, at: sent) }
+        return
+      }
       if let sequence, change == nil {
         exchange = PhoneModeExchange(firstSequence: sequence)
       }
@@ -62,6 +69,7 @@
 
     func close() {
       active = false
+      timing = nil
       idle = false
       change = nil
       wake = {}
@@ -74,6 +82,7 @@
 
     func hold(until expiry: ContinuousClock.Instant, invalidate: @escaping () -> Void) {
       idle = true
+      timing = nil
       change = nil
       deadline = expiry
       wake = invalidate
@@ -112,13 +121,16 @@
       try exchange.flush(deadline: deadline) { bytes in
         output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
       }
+      if let sent = exchange.submittedAt { timing?.record(.sent, at: sent) }
     }
 
     func silent(at now: ContinuousClock.Instant) -> Bool {
       guard active, result == nil, let submitted = exchange.submittedAt,
         submitted.duration(to: now) >= .seconds(3)
       else { return false }
-      return deadlineFailure == .silence
+      let reason = deadlineFailure
+      if reason == .pendingInput { timing?.record(.pending, at: now) }
+      return reason == .silence
     }
 
     func stream(_ stream: Stream, handle event: Stream.Event) {
@@ -132,13 +144,21 @@
           throw PhoneReadFailure.stream
         }
         if event.contains(.openCompleted) {
-          if stream === input { inputOpened = true }
-          if stream === output { outputOpened = true }
+          if stream === input {
+            inputOpened = true
+            timing?.record(.input)
+          }
+          if stream === output {
+            outputOpened = true
+            timing?.record(.output)
+          }
         }
+        if stream === output && event.contains(.hasSpaceAvailable) { timing?.record(.writable) }
         if stream === input && event.contains(.hasBytesAvailable) {
           var buffer = [UInt8](repeating: 0, count: 1024)
           let size = input.read(&buffer, maxLength: buffer.count)
           guard size > 0 else { throw PhoneReadFailure.stream }
+          timing?.record(.received)
           do {
             if idle {
               try exchange.receiveWhileIdle(buffer.prefix(size))
@@ -220,6 +240,7 @@
     static let pollInterval: Duration = .milliseconds(200)
     private let deadline: ContinuousClock.Instant
     private let change: PhoneModeChange?
+    private let timing: PhoneReadTiming?
     private var connection: Int?
     private var waitingForService = false
     private var confirmAt: ContinuousClock.Instant?
@@ -229,7 +250,11 @@
     private var closed = false
     private(set) var reopened = false
 
-    init(deadline: ContinuousClock.Instant, change: PhoneModeChange? = nil) {
+    init(
+      deadline: ContinuousClock.Instant, change: PhoneModeChange? = nil,
+      timing: PhoneReadTiming? = nil
+    ) {
+      self.timing = change == nil ? timing : nil
       self.deadline = deadline
       self.change = change
     }
@@ -273,6 +298,7 @@
         return nil
       }
       if let connection, connection != connectionID { throw PhoneReadFailure.lostAccessory }
+      timing?.record(.accessory, at: now)
       connection = connectionID
       if waitingForService {
         guard let confirmAt else {
@@ -283,10 +309,18 @@
         waitingForService = false
       }
       if let streams {
-        if let reading = try streams.checkedResult(at: now) { return reading }
-        if change == nil, !reopened, now.duration(to: deadline) >= .seconds(4),
-          streams.silent(at: now)
-        {
+        if let reading = try streams.checkedResult(at: now) {
+          timing?.record(.verified, at: now)
+          return reading
+        }
+        guard change == nil, !reopened else { return nil }
+        guard now.duration(to: deadline) >= .seconds(4) else {
+          timing?.record(.budget, at: now)
+          return nil
+        }
+        timing?.checkedRecovery(at: now)
+        if streams.silent(at: now) {
+          timing?.record(.retry, at: now)
           // Try the other starting bit only for the first GET on a fresh read-only session.
           recoverySequence = streams.nextSequence
           streams.close()
@@ -297,13 +331,14 @@
       }
       if let reopenAt, now < reopenAt { return nil }
       do {
+        timing?.record(.opening, at: now)
         streams = try makeStreams()
       } catch PhoneReadFailure.session where reopenAt != nil {
         throw PhoneReadFailure.reopenFailed
       }
       reopened = reopenAt != nil
       reopenAt = nil
-      streams?.open(recoveringWith: recoverySequence)
+      streams?.open(recoveringWith: recoverySequence, timing: timing)
       return nil
     }
   }
@@ -333,7 +368,9 @@
 
     static func exchange(route: String, change: PhoneModeChange?) async throws -> PhoneModeSnapshot
     {
-      let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+      let start = ContinuousClock.now
+      let deadline = start.advanced(by: .seconds(10))
+      let timing = change == nil ? PhoneReadTiming(start: start, deadline: deadline) : nil
       let manager = EAAccessoryManager.shared()
       let (events, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let center = NotificationCenter.default
@@ -350,13 +387,17 @@
           try await Task.sleep(for: PhoneModeAttempt.pollInterval)
         }
       }
-      let attempt = PhoneModeAttempt(deadline: deadline, change: change)
+      let attempt = PhoneModeAttempt(deadline: deadline, change: change, timing: timing)
       defer {
+        let summary = timing?.report()
         timer.cancel()
         for token in tokens { center.removeObserver(token) }
         manager.unregisterForLocalNotifications()
         attempt.close()
         wake.finish()
+        if let summary {
+          try? FileHandle.standardOutput.write(contentsOf: Data((summary + "\n").utf8))
+        }
       }
 
       func validateRoute() throws {
