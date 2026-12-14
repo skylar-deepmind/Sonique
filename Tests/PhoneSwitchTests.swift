@@ -49,6 +49,38 @@
     try session.receive(ack.encoded[...])
   }
 
+  @Test @MainActor func phoneFifthQueryNeedsACompleteMatchingReplyBeforeDeadline() throws {
+    let replies = sample(snapshot(.background))
+    let inputs: [[UInt8]] = [
+      [], MDRFrame(table: 1, sequence: 1, payload: []).encoded,
+      replies[3].encoded, Array(replies[4].encoded.dropLast()),
+    ]
+    for input in inputs {
+      let start = ContinuousClock.now
+      let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+      defer { attempt.close() }
+      let session = try SessionFixture()
+      _ = try attempt.poll(at: start, connectionID: 5) { session.streams }
+      session.ready()
+      for reply in replies.prefix(4) { try session.deliver(reply.encoded) }
+      if !input.isEmpty { try session.deliver(input) }
+      func tick(_ seconds: Int) throws -> ClipReading? {
+        try attempt.poll(at: start.advanced(by: .seconds(seconds)), connectionID: 5) {
+          throw PhoneReadFailure.session
+        }
+      }
+      #expect(try tick(4) == nil)
+      #expect(try tick(6) == nil)
+      #expect(throws: PhoneReadFailure.noReply(4)) { try tick(10) }
+      var decoder = MDRFrame.Decoder()
+      let frames = try #require(session.sent).compactMap { try decoder.append($0) }
+      let requests = frames.filter { $0.table == 12 }
+      #expect(requests.count == 5)
+      #expect(requests.last?.payload == [0xe6, 9])
+      #expect(!attempt.reopened)
+    }
+  }
+
   @Test(arguments: [false, true])
   @MainActor func phonePartialFifthQueryResumesOnlyForReadOnlySessions(changing: Bool) throws {
     let baseline = snapshot(.standard)
