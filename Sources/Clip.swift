@@ -24,33 +24,6 @@ enum Detection: Equatable, Sendable {
     self = matches.contains(where: \.current) ? .current : matches.isEmpty ? .missing : .available
   }
 
-  var title: String {
-    switch self {
-    case .checking: "正在检查音频输出"
-    case .current: "当前音频输出"
-    case .available: "可用，未选为当前输出"
-    case .missing:
-      #if os(macOS)
-        "未在音频输出中找到"
-      #else
-        "未在当前输出中找到 Clip"
-      #endif
-    case .failed: "无法读取音频输出"
-    }
-  }
-
-  var hint: String? {
-    switch self {
-    case .missing, .available:
-      #if os(macOS)
-        "在「系统设置 → 声音」中选择 LinkBuds Clip。"
-      #else
-        "在控制中心的音频输出中选择 LinkBuds Clip。"
-      #endif
-    case .failed: "请检查系统声音设置，再刷新。"
-    default: nil
-    }
-  }
 }
 
 enum Mode: String, CaseIterable, Sendable {
@@ -106,6 +79,20 @@ struct ClipState {
   var currentName: String? {
     let names = outputs.filter(\.current).map(\.name).filter { !$0.isEmpty }
     return names.isEmpty ? nil : names.joined(separator: "、")
+  }
+
+  var singleClipOutput: Bool {
+    outputs.count == 1 && detection == .current
+  }
+
+  var phoneOutputHint: String? {
+    switch detection {
+    case .checking: nil
+    case .failed: "无法读取音频输出，请刷新。"
+    case .current where singleClipOutput: nil
+    case .current: "请只选择 Clip 作为输出。"
+    case .available, .missing: "也可从控制中心选择输出。找不到 Clip 时，请在「设置 → 蓝牙」中连接。"
+    }
   }
 
   func canChoose(_ output: Output) -> Bool {

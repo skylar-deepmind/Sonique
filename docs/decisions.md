@@ -48,3 +48,7 @@
 ## T-010 · 2026-12-13
 
 - D-005 · Keep Sonique during development. When the planned features are ready and preparation for the first public app release begins, remind the owner to check for name conflicts and decide whether to keep Sonique. If the owner chooses a new name, coordinate the app, project, documentation and GitHub repository changes. Review the bundle ID separately. No rename is authorized yet.
+
+## T-012 · 2026-12-14
+
+- [ACT-009](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Use a public system picker for Q-003 on iPhone. Show the observed session route and maintain a manual fallback. Verify picker availability with both earbuds before claiming an in-app handoff.

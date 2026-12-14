@@ -4,12 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-011](#t-011-quick-access-on-mac) has local Mac coverage. Prioritize daily two-ear use on one host at a time. The listener reports stable manual switching with multipoint off.
-- **Confirmed next action** — Add the iPhone system picker and confirm the observed session output. Keep existing verified mode transactions.
-- **Recommendations** — Verify ordinary two-ear startup without a tap prompt, then revisit XM5 and additional effects. Confirm WH or WF before XM5 work.
-- **Blockers and decisions needed** — No live actions authorized this round. Leave the installed build and Bluetooth settings alone. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
-- **Resume here** — See [acceptance](project-prompt.md#acceptance-criteria), [controller](../Sources/MacController.swift) and [routing](../Sources/SystemAudio.swift).
-- **Verification** — A1–A5 complete. Mac verified four modes on 2.0.3. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice under [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. Ordinary initial read, A6 gaps and A9 remain unverified.
+- **Current stage** — [T-011](#t-011-quick-access-on-mac) and [T-012](#t-012-choose-the-iphone-output) have local builds for explicit two-ear use. The listener reports stable manual switching with multipoint off.
+- **Confirmed next action** — No physical action authorized. Keep iPhone build 12 installed and leave Bluetooth settings unchanged until the listener is ready.
+- **Recommendations** — First verify [A11 and A12](project-prompt.md#acceptance-criteria) in one supervised round. Check Mac connection, output readback and whether switching away stays effective. On iPhone check picker availability and ordinary Debug 13 read, change and refresh without a tap prompt. Stop at the first failure. Later confirm WH or WF before XM5 work and scope additional effects.
+- **Blockers and decisions needed** — Installation, connection, audio interruption and hardware commands require fresh approval. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
+- **Resume here** — [Mac controller](../Sources/MacController.swift), [Bluetooth](../Sources/MacRouting.swift), [system audio](../Sources/SystemAudio.swift), [picker](../Sources/PhoneRoutePicker.swift), [mode reader](../Sources/PhoneModeReader.swift) and [daily flow](design/2026-12-13-T-001-clip.md).
+- **Verification** — A1–A5 complete. Earlier Mac hardware tests verified four modes on 2.0.3. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice in [EXP-005](prototypes/2026-12-13-T-009-two-ear-response.md) with a tap prompt. No cause established. A6 gaps, A9, A11 and A12 hardware results remain open.
+
+## T-012 Choose the iPhone output
+
+- Status **Completed**
+- 2026-12-14 · Started from 13b1c42. Added [ACT-009](design/2026-12-13-T-001-clip.md) and [A12](project-prompt.md#acceptance-criteria) for Debug 0.1 (13) and the Release route display. Kept ordinary manual mode reads in Debug. No audio session activation, left tap prompt or automatic mode changes.
+- iPhone 16 Simulator on iOS 18.6 showed the speaker at standard and accessibility-large sizes. Verified refresh feedback, an accessible AirPlay button and four disabled Debug choices. A simulated tap did not show a route list. Actual presentation, cancellation, Clip availability and ordinary startup on hardware remain unverified. Kept Control Center and Bluetooth settings instructions visible. Inspected synthetic active and failure layouts.
+- [State tests](../Tests/ClipTests.swift) covered unchanged, replaced, multiple and empty outputs. Existing mode tests covered cancellation and stale responses. Verified Simulator Release excludes the accessory declaration and Debug reader. `./scripts/check` passed with Xcode 26.3, lint, 72 routine tests, both Debug builds and staged documentation checks. Three optional hardware tests skipped. No physical device action.
 
 ## T-011 Quick access on Mac
 
@@ -63,7 +70,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## T-006 Check whether Clip exposes an iPhone-compatible service
 
-- Status **In progress** — Local build 8 verified in simulation. Normal manual reads, foreground return and recovery on hardware remain unverified.
+- Status **In progress** — Right-only work deferred under [Q-003](decisions.md#t-011--2026-12-14). Normal manual reads, foreground return and recovery on hardware remain unverified.
 - EXP-002 · If an already connected Clip exposes the candidate service and a usable pair of characteristics, pursue a read-only mobile transport. If service discovery is inconclusive, keep iOS mode controls in preview and add a bounded on-device diagnostic. Never issue mode changes or retain identifiers.
 - [EXP-002](prototypes/2026-12-13-T-006-iphone-services.md) found a real audio match, battery and firmware, but did not identify a control channel. Choose limited standard reads for ACT-006. Keep temporary builds and all signing inputs outside Git.
 - Added foreground, read-only iPhone battery and firmware checks with partial-result handling, timeout, cancellation and retry. The signed SoniquePhone target replaced the temporary app on a paired iPhone. Debug console flags reported both values available. The console attachment later timed out as configured. The app remained installed and running. No mode, route or pairing changes. Removed the external device workspace.

@@ -93,7 +93,7 @@ struct SoniqueApp: App {
             phoneMode: modeAction, phoneStatus: details.status,
             readDetails: {
               refresh()
-              details.update(current: state.detection == .current, force: true)
+              details.update(current: state.singleClipOutput, force: true)
             }
           )
           .frame(maxWidth: 520).frame(maxWidth: .infinity)
@@ -144,10 +144,10 @@ struct SoniqueApp: App {
     private func refresh() {
       state.refresh(using: SystemAudio.read)
       #if DEBUG
-        modes.refresh(active: phase == .active && state.detection == .current)
-        if Self.modeFirst && state.detection == .current { return }
+        modes.refresh(active: phase == .active && state.singleClipOutput)
+        if Self.modeFirst && state.singleClipOutput { return }
       #endif
-      details.update(current: phase != .background && state.detection == .current)
+      details.update(current: phase != .background && state.singleClipOutput)
     }
   }
 #endif

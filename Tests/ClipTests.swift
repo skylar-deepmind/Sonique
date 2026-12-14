@@ -80,3 +80,25 @@ private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
   #expect(HeadsetRead.result(.voice).canChange)
   #expect(HeadsetRead.result(.voice).confirmed == .voice)
 }
+
+@Test func pickerDismissalAloneDoesNotSelectClip() {
+  var state = ClipState()
+  let phone = Output(name: "iPhone", bluetooth: false, current: true)
+  for _ in 0..<2 {
+    state.refresh { [phone] }
+    #expect(state.currentName == "iPhone")
+    #expect(state.phoneOutputHint != nil)
+    #expect(!state.singleClipOutput)
+  }
+  state.refresh { [clip] }
+  #expect(state.singleClipOutput)
+  #expect(state.currentName == clip.name)
+  #expect(state.phoneOutputHint == nil)
+  #expect(state.headset.confirmed == nil)
+  state.refresh { [clip, phone] }
+  #expect(!state.singleClipOutput)
+  #expect(state.phoneOutputHint != nil)
+  state.refresh { [] }
+  #expect(state.currentName == nil)
+  #expect(!state.singleClipOutput)
+}

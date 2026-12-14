@@ -5,7 +5,7 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). I
 | Platform | Available now |
 | --- | --- |
 | macOS 14+ | Request a paired Clip connection and select a Mac output. Read and change modes on a verified Clip running firmware 2.0.3. |
-| iOS 17+ | Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
+| iOS 17+ | Show the current session output and offer the system picker. Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
 
 ## Use on Mac
 
@@ -23,7 +23,9 @@ Click the waveform in the Mac menu bar to use the same four controls while the m
 
 ## Use on iPhone
 
-Select LinkBuds Clip as the audio output, then tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
+Tap the purple output icon beside **当前输出** and choose LinkBuds Clip if listed. If the list does not appear, use Control Center. If Clip is missing, connect it in Settings → Bluetooth. Return to Sonique and check the output name. Refresh if necessary. iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app.
+
+With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
 
 In local Debug builds, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. After a verified read on firmware 2.0.3, tap a different tile under **耳机音效** to change the headset. Other firmware stays read-only. Release retains the local **音效预览**.
 

@@ -34,6 +34,7 @@
       var outputs = [
         Output(name: "MacBook Pro 扬声器", bluetooth: false, current: !active, routeID: 2)
       ]
+      if name.hasPrefix("phone") { outputs = [] }
       if active || name == "menu-select" || name == "menu-outputs" {
         outputs.append(Output(name: "LinkBuds Clip", bluetooth: true, current: active, routeID: 1))
       }

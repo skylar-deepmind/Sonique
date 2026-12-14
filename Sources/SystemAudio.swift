@@ -128,7 +128,8 @@
     private static func output(_ port: AVAudioSessionPortDescription) -> Output {
       let bluetooth: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]
       return Output(
-        name: port.portName, bluetooth: bluetooth.contains(port.portType), current: true)
+        name: port.portType == .builtInSpeaker ? "iPhone 扬声器" : port.portName,
+        bluetooth: bluetooth.contains(port.portType), current: true)
     }
 
     static func read() -> [Output] {

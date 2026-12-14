@@ -57,7 +57,10 @@ struct Panel: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       }
       if layout == .grid {
-        ClipArt().padding(.top, 12).padding(.bottom, 8)
+        ClipArt().scaleEffect(readDetails == nil ? 1 : 0.8).frame(
+          maxHeight: readDetails == nil ? nil : 105
+        )
+        .padding(.top, 12).padding(.bottom, 8)
       }
       VStack(alignment: layout == .grid ? .center : .leading, spacing: 9) {
         if layout == .menu {
@@ -86,27 +89,6 @@ struct Panel: View {
       .multilineTextAlignment(layout == .grid ? .center : .leading)
       .frame(maxWidth: .infinity, alignment: layout == .grid ? .center : .leading)
       .padding(.top, layout == .grid || layout == .menu ? 0 : 24)
-      if let readDetails, state.detection == .current {
-        Button(action: readDetails) {
-          HStack(spacing: 8) {
-            if phoneStatus == .reading {
-              ProgressView().controlSize(.small)
-            } else {
-              Image(systemName: phoneStatus == .idle ? "battery.75percent" : "arrow.clockwise")
-                .accessibilityHidden(true)
-            }
-            Text(phoneStatus.title).multilineTextAlignment(.center)
-          }.font(.subheadline.weight(.medium)).foregroundStyle(violet)
-            .padding(.horizontal, 18).frame(minHeight: 44)
-            .background(.white.opacity(0.9), in: Capsule())
-        }
-        .accessibilityHint("读取耳机电量和固件版本")
-        .padding(.top, 12).disabled(phoneStatus == .reading || phoneMode?.status.pending == true)
-        if case .unavailable(let reason) = phoneStatus {
-          Text(reason).font(.footnote).foregroundStyle(muted).multilineTextAlignment(.center)
-            .padding(.top, 6)
-        }
-      }
       if let read = phoneMode?.read ?? readMode,
         state.detection == .current && modeAvailable
       {
@@ -136,6 +118,27 @@ struct Panel: View {
         if case .failure(let message) = status {
           Text(message).font(.subheadline).foregroundStyle(muted)
             .multilineTextAlignment(.center).padding(.top, 6)
+        }
+      }
+      if let readDetails, state.singleClipOutput {
+        Button(action: readDetails) {
+          HStack(spacing: 8) {
+            if phoneStatus == .reading {
+              ProgressView().controlSize(.small)
+            } else {
+              Image(systemName: phoneStatus == .idle ? "battery.75percent" : "arrow.clockwise")
+                .accessibilityHidden(true)
+            }
+            Text(phoneStatus.title).multilineTextAlignment(.center)
+          }.font(.subheadline.weight(.medium)).foregroundStyle(violet)
+            .padding(.horizontal, 18).frame(minHeight: 44)
+            .background(.white.opacity(0.9), in: Capsule())
+        }
+        .accessibilityHint("读取耳机电量和固件版本")
+        .padding(.top, 12).disabled(phoneStatus == .reading || phoneMode?.status.pending == true)
+        if case .unavailable(let reason) = phoneStatus {
+          Text(reason).font(.footnote).foregroundStyle(muted).multilineTextAlignment(.center)
+            .padding(.top, 6)
         }
       }
       if layout != .menu {
@@ -195,31 +198,36 @@ struct Panel: View {
 
   private var modeAvailable: Bool {
     #if os(macOS)
-      mac?.canRead ?? true
-    #else
-      true
+      if let mac { return mac.canRead }
     #endif
+    return state.singleClipOutput
   }
 
   private var routeStatus: some View {
-    VStack(spacing: 7) {
-      HStack(spacing: 7) {
-        Circle().fill(statusColor).frame(width: 8, height: 8).accessibilityHidden(true)
-        Text(state.detection.title).font(.body.weight(.medium))
-      }
-      if let hint = state.detection.hint {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 3) {
+          Text("当前输出").font(.subheadline).foregroundStyle(muted)
+          Text(state.currentName ?? (state.detection == .checking ? "正在检查…" : "未检测到"))
+            .font(.headline).fixedSize(horizontal: false, vertical: true)
+        }.accessibilityElement(children: .combine)
+        Spacer(minLength: 0)
+        Group {
+          #if os(iOS)
+            PhoneRoutePicker(refresh: refresh)
+          #else
+            Image(systemName: "airplayaudio").font(.title2).foregroundStyle(.white)
+          #endif
+        }
+        .frame(width: 48, height: 48).background(violet, in: Circle())
+        .disabled(headset.changing).opacity(headset.changing ? 0.5 : 1)
+      }.padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 10)
+        .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 21))
+      if let hint = state.phoneOutputHint {
         Text(hint).font(.subheadline).foregroundStyle(muted)
+          .fixedSize(horizontal: false, vertical: true)
       }
-    }
-  }
-
-  private var statusColor: Color {
-    switch state.detection {
-    case .current: Color(red: 0, green: 0.47, blue: 0.32)
-    case .available: violet
-    case .failed: .red
-    default: muted
-    }
+    }.multilineTextAlignment(.leading)
   }
 
   private var previewOnly: Bool { readMode == nil && phoneMode == nil }
@@ -236,7 +244,7 @@ struct Panel: View {
   private var modeHint: String {
     guard !previewOnly else { return "仅演示操作，不改变耳机音效" }
     if state.detection != .current { return "请先将输出切到 Clip" }
-    if !modeAvailable { return "请检查蓝牙连接" }
+    if !modeAvailable { return readMode == nil ? "请只选择 Clip" : "请检查蓝牙连接" }
     switch headset {
     case .result: return "点按即可切换"
     case .switching: return "正在确认耳机设置"
