@@ -21,6 +21,12 @@
       mobileCases += [
         (.grid, "phone-query-partial", .failure(PhoneReadFailure.pendingQuery(4).message)),
         (.list, "phone-query-timeout", .failure(PhoneReadFailure.noReply(4).message)),
+        (.grid, "phone-query-ack", .failure(PhoneReadFailure.noReply(4, .acknowledgement).message)),
+        (
+          .compact, "phone-query-fragment",
+          .failure(PhoneReadFailure.noReply(4, .incomplete).message)
+        ),
+        (.list, "phone-query-pending", .failure(PhoneReadFailure.noReply(4, .pending).message)),
         (.grid, "phone-before-change", .failure(PhoneReadFailure.beforeChange.message)),
         (.list, "phone-verifying", .failure(PhoneReadFailure.verifyingChange.message)),
       ]

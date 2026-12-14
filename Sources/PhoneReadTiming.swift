@@ -42,6 +42,11 @@
 
     func submitted(_ index: Int, at time: Instant = .now) {
       fields.append("q\(index)=\(milliseconds(start.duration(to: time)))")
+      fields.append("left\(index)=\(milliseconds(time.duration(to: deadline)))")
+    }
+
+    func timedOut(_ index: Int, input: PhoneReplyInput) {
+      fields.append("input\(index)=\(input.rawValue)")
     }
 
     func validated(_ index: Int, at time: Instant = .now) {

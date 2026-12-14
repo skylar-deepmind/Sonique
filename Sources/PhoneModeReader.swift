@@ -2,12 +2,26 @@
   import Foundation
   import Observation
 
+  enum PhoneReplyInput: String {
+    case silent, acknowledgement, other, incomplete, pending
+
+    var message: String {
+      switch self {
+      case .silent: "未再收到数据"
+      case .acknowledgement: "只收到通信确认"
+      case .other: "收到的消息不匹配"
+      case .incomplete: "收到的数据不完整"
+      case .pending: "仍有数据未处理"
+      }
+    }
+  }
+
   enum PhoneReadFailure: Error, Equatable {
     case identity, session, lostAccessory, stream, notSent, finalAck
     case opening, openingInput, openingOutput, pendingInput
     case silence, silentAfterReopen, reopenFailed, acknowledged, incomplete, otherFrames
     case pendingQuery(Int)
-    case noReply(Int)
+    case noReply(Int, PhoneReplyInput = .silent)
     case invalidReply(Int)
     case changed, unconfirmed, tooLate, beforeChange, verifyingChange
 
@@ -30,7 +44,8 @@
       case .incomplete: "收到数据，但未能读出完整回复。"
       case .otherFrames: "收到其他消息，未收到版本回复。"
       case .pendingQuery(let count): "已核对 \(count)/7 项，第 \(count + 1) 项查询未能完整发出。"
-      case .noReply(let count): "已核对 \(count)/7 项，等待第 \(count + 1) 项完整回复超时。"
+      case .noReply(let count, let input):
+        "已核对 \(count)/7 项，第 \(count + 1) 项超时，\(input.message)。"
       case .invalidReply(let count): "耳机回复未通过校验，已核对 \(count)/7 项。"
       case .changed: "读取时音效状态不一致，请重试。"
       case .unconfirmed: "未能确认切换，耳机音效可能已变化。请重新读取。"
@@ -206,6 +221,7 @@
   }
 
   struct PhoneModeExchange {
+    private let readOnly: Bool
     private var decoder = MDRFrame.Decoder()
     private var transaction: ClipTransaction
     private var verifyAt: ContinuousClock.Instant?
@@ -218,8 +234,10 @@
     private var receivedAck = false
     private var receivedOther = false
     private(set) var submittedAt: ContinuousClock.Instant?
+    private(set) var lastQueryAt: ContinuousClock.Instant?
 
     init(change: PhoneModeChange? = nil, firstSequence: UInt8 = 0) {
+      readOnly = change == nil
       transaction = ClipTransaction(
         target: change?.target, expected: change?.previous.reading, firstSequence: firstSequence)
       outbound = transaction.start.encoded
@@ -258,7 +276,12 @@
       if transaction.reading != nil { return .finalAck }
       if !transaction.sampling { return .unconfirmed }
       if queryPending { return replies == 0 ? .notSent : .pendingQuery(replies) }
-      if replies > 0 { return .noReply(replies) }
+      if replies > 0 {
+        if !receivedBytes { return .noReply(replies) }
+        if decoder.hasPartialFrame { return .noReply(replies, .incomplete) }
+        if receivedOther { return .noReply(replies, .other) }
+        return .noReply(replies, receivedAck ? .acknowledgement : .incomplete)
+      }
       if receivedOther { return .otherFrames }
       if receivedAck { return .acknowledged }
       if receivedBytes { return .incomplete }
@@ -270,7 +293,9 @@
       for byte in bytes {
         guard let frame = try decoder.append(byte) else { continue }
         guard transaction.reading == nil else { throw ClipFailure.inconsistent }
-        if frame.table == 1 && frame.payload.isEmpty {
+        if frame.table == 1 && frame.payload.isEmpty
+          && (replies == 0 || frame.sequence == transaction.nextSequence)
+        {
           receivedAck = true
         } else {
           receivedOther = true
@@ -311,19 +336,34 @@
       deadline: ContinuousClock.Instant? = nil, _ send: ([UInt8]) -> Int
     ) throws {
       while !outbound.isEmpty {
+        if readOnly, let deadline, ContinuousClock.now >= deadline { return }
         if firstCommandOffset != nil, let deadline,
           ContinuousClock.now.duration(to: deadline) < .seconds(3)
         {
           throw PhoneReadFailure.tooLate
         }
-        let count = send(outbound)
-        guard count >= 0, count <= outbound.count else { throw ClipFailure.disconnected }
+        // Escaped payloads contain no raw terminator. Keep partial writes on the same frame.
+        let bytes: [UInt8]
+        if readOnly, let end = outbound.firstIndex(of: MDRFrame.terminator) {
+          bytes = Array(outbound[...end])
+        } else {
+          bytes = outbound
+        }
+        let count = send(bytes)
+        guard count >= 0, count <= bytes.count else { throw ClipFailure.disconnected }
         guard count > 0 else { return }
         if let offset = firstCommandOffset {
           if count > offset { commandStarted = true }
           firstCommandOffset = count > offset ? nil : offset - count
         }
         outbound.removeFirst(count)
+        if readOnly, requestRemaining > 0, count >= requestRemaining, replies > 0 {
+          // Only classify input consumed after the current query finished local submission.
+          lastQueryAt = .now
+          receivedBytes = false
+          receivedAck = false
+          receivedOther = false
+        }
         requestRemaining = max(0, requestRemaining - count)
       }
       if submittedAt == nil { submittedAt = .now }

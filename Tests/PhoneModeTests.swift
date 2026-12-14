@@ -35,9 +35,18 @@
     try session.receive(reply([1, 0, 3, 0, 0, 0]))
     let notification = MDRFrame(table: 14, sequence: 1, payload: [0])
     try session.receive(notification.encoded[...])
-    let ackSize = MDRFrame(table: 1, sequence: 0, payload: []).encoded.count
-    try session.flush { max(0, $0.count - ackSize) }
+    let ack = MDRFrame(table: 1, sequence: 0, payload: []).encoded
+    // Hold only the notification ACK, regardless of how many writes precede it.
+    var capacity = session.queuedBytes - ack.count
+    try session.flush {
+      let count = min(capacity, $0.count)
+      capacity -= count
+      return count
+    }
+    #expect(session.queuedBytes == ack.count)
+    #expect(!session.queryPending)
     try session.receive(reply([5, 1, 13] + Array("LinkBuds Clip".utf8)))
+    #expect(session.replies == 2)
     #expect(session.mode == nil)
   }
 

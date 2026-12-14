@@ -26,10 +26,11 @@
 
     var deadlineFailure: PhoneReadFailure {
       let reason = timeout
-      if reason == .silence && input.hasBytesAvailable {
-        return .pendingInput
+      switch reason {
+      case .silence where input.hasBytesAvailable: return .pendingInput
+      case .noReply(let count, _) where input.hasBytesAvailable: return .noReply(count, .pending)
+      default: return reason
       }
-      return reason
     }
 
     init(
@@ -135,8 +136,8 @@
         output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
       }
       if let sent = exchange.submittedAt { timing?.record(.sent, at: sent) }
-      if pending, !exchange.queryPending, exchange.replies > 0 {
-        timing?.submitted(exchange.replies + 1)
+      if pending, !exchange.queryPending, exchange.replies > 0, let sent = exchange.lastQueryAt {
+        timing?.submitted(exchange.replies + 1, at: sent)
       }
     }
 
@@ -307,6 +308,9 @@
           throw ClipFailure.timeout
         }
         let failure = streams.deadlineFailure
+        if case .noReply(let count, let input) = failure {
+          timing?.timedOut(count + 1, input: input)
+        }
         throw reopened && failure == .silence ? PhoneReadFailure.silentAfterReopen : failure
       }
       guard let connectionID else {

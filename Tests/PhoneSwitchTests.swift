@@ -49,21 +49,56 @@
     try session.receive(ack.encoded[...])
   }
 
+  @Test @MainActor func phoneReadOffersOneFramePerWriteWithoutChangingTheWireBytes() throws {
+    let baseline = snapshot(.background)
+    var session = PhoneModeExchange()
+    var expected = ClipTransaction()
+    var offered: [[UInt8]] = []
+    var frames = [expected.start.encoded]
+    let send: ([UInt8]) -> Int = {
+      offered.append($0)
+      return $0.count
+    }
+    try session.flush(send)
+    for frame in sample(baseline) {
+      frames += try expected.receive(frame).map(\.encoded)
+      try session.receive(frame.encoded[...])
+      try session.flush(send)
+    }
+    #expect(offered == frames)
+    #expect(session.reading == baseline.reading)
+
+    let change = PhoneModeChange(previous: baseline, target: .voice)
+    var changing = PhoneModeExchange(change: change)
+    offered.removeAll()
+    try changing.flush(send)
+    try changing.receive(sample(baseline)[0].encoded[...])
+    try changing.flush(send)
+    #expect(offered == [frames[0], frames[1] + frames[2]])
+  }
+
   @Test @MainActor func phoneFifthQueryNeedsACompleteMatchingReplyBeforeDeadline() throws {
     let replies = sample(snapshot(.background))
-    let inputs: [[UInt8]] = [
-      [], MDRFrame(table: 1, sequence: 1, payload: []).encoded,
-      replies[3].encoded, Array(replies[4].encoded.dropLast()),
+    let ack = MDRFrame(table: 1, sequence: 1, payload: []).encoded
+    let fragment = Array(replies[4].encoded.dropLast())
+    let inputs: [([UInt8], PhoneReplyInput)] = [
+      ([], .silent), (ack, .acknowledgement), (replies[3].encoded, .other),
+      (fragment, .incomplete), (replies[4].encoded, .pending),
+      (MDRFrame(table: 1, sequence: 0, payload: []).encoded, .other),
+      (ack + fragment, .incomplete), (ack + replies[3].encoded, .other),
     ]
-    for input in inputs {
+    var messages = Set<String>()
+    for (input, expected) in inputs {
       let start = ContinuousClock.now
-      let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+      let deadline = start.advanced(by: .seconds(10))
+      let timing = PhoneReadTiming(start: start, deadline: deadline)
+      let attempt = PhoneModeAttempt(deadline: deadline, timing: timing)
       defer { attempt.close() }
       let session = try SessionFixture()
       _ = try attempt.poll(at: start, connectionID: 5) { session.streams }
       session.ready()
       for reply in replies.prefix(4) { try session.deliver(reply.encoded) }
-      if !input.isEmpty { try session.deliver(input) }
+      if !input.isEmpty { try session.deliver(input, signal: expected != .pending) }
       func tick(_ seconds: Int) throws -> ClipReading? {
         try attempt.poll(at: start.advanced(by: .seconds(seconds)), connectionID: 5) {
           throw PhoneReadFailure.session
@@ -71,7 +106,11 @@
       }
       #expect(try tick(4) == nil)
       #expect(try tick(6) == nil)
-      #expect(throws: PhoneReadFailure.noReply(4)) { try tick(10) }
+      messages.insert(session.streams.deadlineFailure.message)
+      #expect(throws: PhoneReadFailure.noReply(4, expected)) { try tick(10) }
+      let report = timing.report(at: deadline)
+      #expect(report.contains("left5=") && report.contains("input5=\(expected.rawValue)"))
+      #expect(!report.contains("r5=") && !report.contains("q6="))
       var decoder = MDRFrame.Decoder()
       let frames = try #require(session.sent).compactMap { try decoder.append($0) }
       let requests = frames.filter { $0.table == 12 }
@@ -79,6 +118,38 @@
       #expect(requests.last?.payload == [0xe6, 9])
       #expect(!attempt.reopened)
     }
+    #expect(messages.count == 5)
+  }
+
+  @Test func phoneReadSeparatesPendingOutputFromNewInputAcrossQueries() throws {
+    var session = PhoneModeExchange()
+    let replies = sample(snapshot(.voice))
+    try session.flush { $0.count }
+    for reply in replies.prefix(3) {
+      try session.receive(reply.encoded[...])
+      try session.flush { $0.count }
+    }
+    let ack = MDRFrame(table: 1, sequence: 1, payload: []).encoded
+    try session.receive((replies[3].encoded + ack)[...])
+    try session.flush(deadline: .now.advanced(by: .seconds(-1))) { _ in
+      Issue.record("Write after the read deadline")
+      return 0
+    }
+    #expect(session.timeout == .pendingQuery(4))
+    var calls = 0
+    try session.flush { bytes in
+      calls += 1
+      return calls == 1 ? bytes.count : 0
+    }
+    #expect(session.timeout == .pendingQuery(4))
+    try session.receive(ack[...])
+    try session.flush { $0.count }
+    #expect(session.timeout == .noReply(4, .silent))
+    try session.receive((ack + replies[4].encoded)[...])
+    try session.flush { $0.count }
+    #expect(session.timeout == .noReply(5, .silent))
+    try session.receive(MDRFrame(table: 1, sequence: 0, payload: []).encoded[...])
+    #expect(session.timeout == .noReply(5, .acknowledgement))
   }
 
   @Test(arguments: [false, true])
