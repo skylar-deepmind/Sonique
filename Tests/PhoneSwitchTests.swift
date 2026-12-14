@@ -538,6 +538,73 @@
     #expect(attempts == 3 && releases == 3)
   }
 
+  @Test(arguments: [0, 4])
+  @MainActor func phoneShortcutReturnsRecoverAfterAnUnansweredQuery(_ count: Int) async throws {
+    let clip = Output(name: "LinkBuds Clip", bluetooth: true, current: true)
+    let speaker = Output(name: "iPhone", bluetooth: false, current: true)
+    var output = ClipState()
+    var handoff = PhoneHandoff()
+    var attempts = 0
+    let reader = PhoneModeReader(
+      route: { "same-clip" },
+      query: { _, change in
+        #expect(change == nil)
+        attempts += 1
+        var exchange = PhoneModeExchange()
+        let value = snapshot(attempts == 2 ? .voice : .background)
+        if attempts == 1 {
+          for reply in sample(value).prefix(count) {
+            _ = try drain(&exchange)
+            try exchange.receive(reply.encoded[...])
+          }
+          _ = try drain(&exchange)
+          throw exchange.timeout
+        }
+        try receive(value, into: &exchange)
+        _ = try drain(&exchange)
+        let reading = try #require(exchange.reading)
+        return PhoneModeSnapshot(
+          reading: reading, connectionID: value.connectionID, reopened: false)
+      })
+    output.refresh { [clip] }
+    reader.refresh(active: output.singleClipOutput)
+    reader.read()
+    await reader.waitUntilIdle()
+    let expected: PhoneReadFailure = count == 0 ? .silence : .noReply(count)
+    #expect(reader.status == .failure(expected.message))
+    var previous: URL?
+    for (index, mode) in [Mode.voice, .background].enumerated() {
+      output.refresh { [speaker] }
+      reader.refresh(active: output.singleClipOutput)
+      let pending = handoff.begin(
+        enabled: true, active: true, output: output, busy: reader.status.pending)
+      let request = try #require(pending)
+      if let previous {
+        let accepted = handoff.handle(previous)
+        #expect(!accepted)
+      }
+      previous = request.callback(.error)
+      // Exercise both orders of the system callback and route notification.
+      if index == 0 {
+        let accepted = handoff.handle(request.callback(.success))
+        #expect(accepted)
+        handoff.observe(output)
+        #expect(handoff.request == request)
+      }
+      output.refresh { [clip] }
+      handoff.observe(output)
+      reader.refresh(active: output.singleClipOutput)
+      let late = handoff.handle(request.callback(.success))
+      #expect(!late && handoff == PhoneHandoff())
+      reader.select(.leakage)
+      await reader.waitUntilIdle()
+      #expect(reader.status == .idle && attempts == index + 1)
+      reader.read()
+      await reader.waitUntilIdle()
+      #expect(reader.status == .result(mode) && attempts == index + 2)
+    }
+  }
+
   @Test @MainActor func phoneStandbyExpiresWithoutFurtherInput() async throws {
     let session = try SessionFixture()
     let standby = PhoneModeStandby()

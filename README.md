@@ -27,6 +27,8 @@ For one-tap requests in build 18, pair and connect Clip to iPhone first. Tap **�
 
 When listening elsewhere, tap **连接 Clip** once. Shortcuts may open briefly. Check **当前输出** on return. If the output stays unchanged, try the purple output icon or tap Clip in Settings → Bluetooth. The request can interrupt playback. Launching or refreshing Sonique never requests a transfer.
 
+The listener [confirmed two consecutive transfers from Mac](docs/progress.md#t-013-request-clip-from-sonique-on-iphone) with mode readback on build 18. A separate read failed on that build.
+
 iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app. In a [physical build 13 trial](docs/progress.md#t-012-choose-the-iphone-output), the picker opened without listing Clip while it was connected to Mac. After connection in Settings, Sonique showed Clip as the current output but received no data on its first mode read.
 
 With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
