@@ -36,6 +36,14 @@
     private var pending: Bool { state.headset.pending || noise.pending }
     private var locked: Bool { progress != nil || state.headset.changing || noise.changing }
 
+    private var shortcuts: [Headphone] {
+      guard state.detection != .checking, state.detection != .failed else { return [] }
+      return Headphone.allCases.filter { model in
+        model != state.currentOutput?.headphone
+          && !(expanded && state.outputs.contains { $0.headphone == model && state.canChoose($0) })
+      }
+    }
+
     var body: some View {
       VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 2) {
@@ -104,13 +112,9 @@
             notice("请在系统蓝牙设置中检查 " + model.shortName + "。")
           }
         }
-        if state.detection != .checking && state.detection != .failed {
+        if !shortcuts.isEmpty {
           Divider().padding(.vertical, 2)
-          ForEach(Headphone.allCases) { model in
-            if model != state.currentOutput?.headphone {
-              device(model).disabled(locked)
-            }
-          }
+          ForEach(shortcuts) { model in device(model).disabled(locked) }
         }
       }
       .buttonStyle(MenuPress()).padding(10).frame(width: 296)

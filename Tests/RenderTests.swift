@@ -64,6 +64,7 @@
       ("menu-error", .connected, .failure("未能确认切换结果，请重新读取。")),
       ("menu-dark", .connected, .result(.background)), ("menu-loading", .connected, .loading),
     ]
+    var collapsedHeight: Int?
     for (name, link, mode) in cases {
       var state = ClipState()
       var outputs = [
@@ -94,15 +95,21 @@
         refresh: {}, read: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
         connect: { _ in }, choose: { _ in }, quit: {},
         expanded: name == "menu-outputs" || name == "menu-xm5-options")
-      try render(
+      let height = try render(
         menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
         name, width: 296, dark: dark)
+      if name == "menu-select" { collapsedHeight = height }
+      if name == "menu-outputs" {
+        // Two output rows replace one shortcut. Keeping the duplicate adds another full row.
+        let collapsed = try #require(collapsedHeight)
+        #expect((40...100).contains(height - collapsed))
+      }
     }
   }
 
-  @MainActor private func render(
+  @discardableResult @MainActor private func render(
     _ content: some View, _ name: String, width: Int, dark: Bool = false
-  ) throws {
+  ) throws -> Int {
     let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
       .appendingPathComponent(".build/previews")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -134,5 +141,6 @@
     let data = try #require(
       NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try data.write(to: folder.appendingPathComponent(filename))
+    return image.height
   }
 #endif
