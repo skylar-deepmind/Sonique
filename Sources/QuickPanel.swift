@@ -20,10 +20,12 @@
     let links: [Headphone: ClipLink]
     let noise: ModeRead<NoiseMode>
     let volume: OutputVolume?
+    let backgroundRoom: BackgroundRoom?
     let progress: RoutingActivity?
     let error: String?
     let refresh: () -> Void
     let select: (Mode) -> Void
+    let selectRoom: (BackgroundRoom) -> Void
     let selectNoise: (NoiseMode) -> Void
     let changeVolume: (Output, VolumeAction) -> Void
     let connect: (Headphone) -> Void
@@ -31,34 +33,48 @@
     let disconnect: (Output) -> Void
     let quit: () -> Void
 
-    @AppStorage("showModeNames") private var showNames = true
+    @State private var drag: RoomDrag?
+    @GestureState private var tracking = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Namespace private var indicator
-    private var highlight: Color { scheme == .dark ? Color(red: 0.4, green: 0.73, blue: 1) : blue }
     private var pending: Bool { state.headset.pending || noise.pending }
     private var locked: Bool { progress != nil || state.headset.changing || noise.changing }
     private var movement: Animation? { reduceMotion ? nil : .smooth(duration: 0.36) }
 
     var body: some View {
-      VStack(spacing: 0) {
+      panel(drag: tracking ? drag : nil)
+    }
+
+    func panel(drag: RoomDrag?) -> some View {
+      let waves = drag?.showing == true
+      return VStack(spacing: 0) {
         HStack(spacing: 0) {
           device(.clip)
-          Spacer()
           device(.xm5)
-          Spacer()
-          Divider().frame(height: 18)
-          Spacer()
-          outputMenu.frame(width: 48)
+          outputMenu.frame(width: 55, height: 38)
+            .overlay(alignment: .leading) { Divider().frame(height: 16) }
         }
-        .frame(height: 42)
         .accessibilityElement(children: .contain).accessibilityLabel("声音输出")
         .animation(movement, value: state.currentHeadphone)
-        volumeBar.frame(height: 26).padding(.top, 12)
+        volumeBar.frame(maxWidth: .infinity).frame(height: 26)
+          .opacity(waves ? 0 : 1).allowsHitTesting(!waves).accessibilityHidden(waves)
+          .overlay {
+            if waves, let drag {
+              GeometryReader { bounds in
+                // Center the middle wave over the second of the four Clip controls.
+                MacRoomWaves(position: reduceMotion ? CGFloat(drag.choice.rawValue) : drag.position)
+                  .frame(width: bounds.size.width * 0.70, height: bounds.size.height)
+                  .position(x: bounds.size.width * 3 / 8, y: bounds.size.height / 2)
+              }.allowsHitTesting(false)
+            }
+          }
+          .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: waves)
+          .padding(.top, 7)
           .animation(movement, value: state.currentOutput?.routeID)
         if let model = state.currentHeadphone {
           modeRow(model)
-            .padding(.top, 14)
+            .padding(.top, 8)
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -9)))
         }
         if let message {
@@ -67,9 +83,8 @@
         }
       }
       .buttonStyle(MenuPress())
-      .padding(.horizontal, 17).padding(.top, 11).padding(.bottom, 16).frame(width: 276)
+      .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 12).frame(width: 244)
       .animation(movement, value: state.currentHeadphone)
-      .animation(movement, value: showNames)
     }
 
     private var message: String? {
@@ -117,16 +132,16 @@
         }
       } label: {
         let glyph: MacGlyph = model == .clip ? .clip : .xm5
-        glyph.icon(31)
-          .foregroundStyle(
-            selected || busy ? highlight : .primary.opacity(action.enabled ? 0.7 : 0.28)
-          )
+        glyph.icon(model == .clip ? 29 : 27)
+          .brightness(scheme == .dark ? 0.15 : 0)
+          .shadow(color: scheme == .dark ? .white.opacity(0.52) : .clear, radius: 0.75)
+          .opacity(action.enabled || busy ? 1 : 0.42)
           .phaseAnimator(busy && !reduceMotion ? [false, true] : [false]) { icon, pulse in
             icon.scaleEffect(pulse ? 0.94 : 1).opacity(pulse ? 0.48 : 1)
           } animation: { _ in
             .easeInOut(duration: 0.45)
           }
-          .frame(width: 80, height: 42)
+          .padding(.bottom, 3).frame(width: 55, height: 38)
           .overlay(alignment: .bottom) {
             if selected {
               Capsule().fill(blue).frame(width: 12, height: 2)
@@ -154,7 +169,6 @@
           }.disabled(locked || !state.canChoose(output))
         }
         Divider()
-        Toggle("显示音效名称", isOn: $showNames)
         Button("刷新输出和模式", action: refresh).disabled(pending || locked)
         Divider()
         Button("退出 Sonique", action: quit).disabled(locked)
@@ -208,37 +222,87 @@
       return HStack(spacing: 0) {
         ForEach(tiles.indices, id: \.self) { index in
           let tile = tiles[index]
-          Button(action: tile.select) {
-            VStack(spacing: 5) {
-              tile.glyph.icon(19)
-                .id(tile.glyph).transition(.opacity)
-                .foregroundStyle(
-                  tile.selected ? .white : Color.primary.opacity(tile.enabled ? 0.77 : 0.45)
-                )
-                .frame(width: 38, height: 38)
-                .background(tile.selected ? blue : Color.primary.opacity(0.075), in: Circle())
-                .overlay {
-                  if tile.sending { Circle().stroke(blue.opacity(0.6), lineWidth: 1.5) }
-                }
-              if showNames {
-                Text(tile.name).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
-                  .foregroundStyle(tile.selected ? highlight : Color.primary.opacity(0.72))
-              }
+          Group {
+            if tile.glyph == .background, let room = backgroundRoom, !locked {
+              roomControl(tile, room: room)
+            } else {
+              Button(action: tile.select) { disk(tile) }
+                .disabled(locked || !tile.enabled || tile.selected)
+                .help(tile.label)
             }
-            .frame(maxWidth: .infinity)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: tile.selected)
           }
-          .disabled(locked || !tile.enabled || tile.selected)
-          .accessibilityLabel(tile.label).help(tile.label)
+          .accessibilityLabel(tile.label)
           .accessibilityAddTraits(tile.selected ? .isSelected : [])
         }
       }
       .accessibilityElement(children: .contain).accessibilityLabel("耳机模式")
     }
 
+    private func disk(_ tile: Tile) -> some View {
+      tile.glyph.icon(19)
+        .id(tile.glyph).transition(.opacity)
+        .foregroundStyle(tile.selected ? .white : Color.primary.opacity(tile.enabled ? 0.77 : 0.45))
+        .frame(width: 37, height: 37)
+        .background(tile.selected ? blue : Color.primary.opacity(0.075), in: Circle())
+        .overlay {
+          if tile.sending { Circle().stroke(blue.opacity(0.6), lineWidth: 1.5) }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: tile.selected)
+    }
+
+    private func roomControl(_ tile: Tile, room: BackgroundRoom) -> some View {
+      disk(tile)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .updating($tracking) { _, active, _ in active = true }
+            .onChanged { value in
+              if drag == nil { drag = RoomDrag(room) }
+              drag?.move(value.translation)
+            }
+            .onEnded { value in
+              defer { drag = nil }
+              guard var gesture = drag, gesture.origin == room else { return }
+              gesture.move(value.translation)
+              guard !gesture.cancelled else { return }
+              if gesture.showing {
+                selectRoom(gesture.choice)
+              } else if abs(value.translation.height) < 5 {
+                tile.select()
+              }
+            }
+        )
+        .task(id: tracking) {
+          guard tracking else {
+            drag = nil
+            return
+          }
+          do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+          if drag?.cancelled == false { drag?.showing = true }
+        }
+        .onDisappear { drag = nil }
+        .focusable()
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .space, .return]) { key in
+          guard !tracking else { return .ignored }
+          switch key.key {
+          case .leftArrow: selectRoom(room.stepped(by: -1))
+          case .rightArrow: selectRoom(room.stepped(by: 1))
+          default: tile.select()
+          }
+          return .handled
+        }
+        .help("背景音 · " + room.name + " · 左右拖动调节距离")
+        .accessibilityRepresentation {
+          Button(tile.label, action: tile.select)
+            .accessibilityValue(room.name)
+            .accessibilityAction(named: "近一档") { selectRoom(room.stepped(by: -1)) }
+            .accessibilityAction(named: "远一档") { selectRoom(room.stepped(by: 1)) }
+        }
+    }
+
     private struct Tile {
       let glyph: MacGlyph
-      let name: String
       let label: String
       let enabled: Bool
       let selected: Bool
@@ -254,7 +318,7 @@
         let icon = glyph(choice)
         let label = icon == .off ? "降噪与环境声均关闭" : choice.rawValue
         return Tile(
-          glyph: icon, name: icon == .off ? "均关闭" : choice.rawValue,
+          glyph: icon,
           label: status.pending ? label + " · " + status.title : label,
           enabled: status.canChange, selected: status.confirmed == choice,
           sending: status == .switching(choice), select: { select(choice) })

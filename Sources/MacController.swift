@@ -5,7 +5,7 @@
 
   @MainActor @Observable final class MacController {
     typealias Sample = MacClipReader.Snapshot
-    typealias Exchange = @MainActor (Mode?, Sample?) async throws -> Sample
+    typealias Exchange = @MainActor (Mode?, Sample?, BackgroundRoom?) async throws -> Sample
 
     typealias NoiseSample = MacClipReader.Bound<XM5Reading>
     typealias NoiseExchange = @MainActor (NoiseMode?, NoiseSample?) async throws -> NoiseSample
@@ -341,7 +341,21 @@
       start(mode)
     }
 
-    private func start(_ target: Mode?) {
+    var backgroundRoom: BackgroundRoom? {
+      guard visible, state.currentHeadphone == .clip, state.headset.canChange, let sample else {
+        return nil
+      }
+      return BackgroundRoom(rawValue: sample.reading.distance)
+    }
+
+    func selectRoom(_ room: BackgroundRoom) {
+      refresh()
+      guard let current = backgroundRoom, state.headset.confirmed != .background || current != room
+      else { return }
+      start(.background, room: room)
+    }
+
+    private func start(_ target: Mode?, room: BackgroundRoom? = nil) {
       guard visible, state.currentHeadphone == .clip, routeProgress == nil, !pending else { return }
       let prior = sample
       sample = nil
@@ -354,13 +368,13 @@
           try Task.checkCancellation()
           let outcome: Sample
           do {
-            outcome = try await exchange(target, prior)
+            outcome = try await exchange(target, prior, room)
           } catch let error as ClipFailure where target == nil && Self.transient(error) {
             guard generation == token, !Task.isCancelled else { return }
             state.headset = .retrying
             try await Task.sleep(for: backoff)
             try Task.checkCancellation()
-            outcome = try await exchange(nil, nil)
+            outcome = try await exchange(nil, nil, nil)
           }
           guard generation == token, !Task.isCancelled else { return }
           if link == .unchecked { links[.clip] = routing.link(.clip) }

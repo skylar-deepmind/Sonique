@@ -57,17 +57,21 @@
     }
   }
 
-  @Test @MainActor func allMenuGlyphsLoadAsTemplates() {
+  @Test @MainActor func onlyModeGlyphsUseTemplateTint() {
     let modes = Mode.allCases.map(\.glyph) + NoiseMode.allCases.map(\.glyph)
     #expect(modes == [.standard, .background, .voice, .leakage, .cancelling, .ambient, .off])
-    #expect(Set(MacGlyph.templates.keys) == Set(modes + [.clip, .xm5]))
-    #expect(MacGlyph.templates.values.allSatisfy { $0.isTemplate && $0.isValid })
+    #expect(Set(MacGlyph.images.keys) == Set(modes + [.clip, .xm5]))
+    for (glyph, image) in MacGlyph.images {
+      #expect(image.isValid)
+      #expect(image.isTemplate == modes.contains(glyph))
+    }
   }
 
   @Test @MainActor func renderMenus() throws {
     let cases: [(String, ClipLink, HeadsetRead?)] = [
       ("menu-xm5", .paired, nil), ("menu-xm5-error", .paired, nil),
       ("menu-xm5-dark", .paired, nil), ("menu-xm5-options", .paired, nil),
+      ("menu-room", .connected, .result(.background)),
       ("menu", .connected, .result(.voice)), ("menu-switching", .connected, .switching(.voice)),
       ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
@@ -112,17 +116,29 @@
         noise: name == "menu-xm5-error"
           ? .failure("未能确认切换结果，请重新读取。") : xm5 ? .result(.ambient) : .idle,
         volume: fixed ? nil : OutputVolume(level: 0.42, muted: false),
+        backgroundRoom: mode?.canChange == true ? .middle : nil,
         progress: name == "menu-wait" ? .connecting(.clip) : nil, error: nil,
-        refresh: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
+        refresh: {}, select: { _ in }, selectRoom: { _ in }, selectNoise: { _ in },
+        changeVolume: { _, _ in },
         connect: { _ in }, choose: { _ in }, disconnect: { _ in }, quit: {})
       let height = try render(
         menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
-        name, width: 276, dark: dark)
+        name, width: 244, dark: dark)
+      if name == "menu-room" {
+        for room in BackgroundRoom.allCases {
+          var gesture = RoomDrag(room)
+          gesture.showing = true
+          let dragHeight = try render(
+            menu.panel(drag: gesture).background(Color(white: 0.96)),
+            "menu-room-\(room.rawValue)", width: 244)
+          #expect(dragHeight == height)
+        }
+      }
       if ["menu-outputs", "menu-select", "menu-connect", "menu-wait"].contains(name) {
-        #expect(height == 214)
+        #expect(height == 178)
       }
       if ["menu", "menu-xm5", "menu-switching", "menu-loading"].contains(name) {
-        #expect((318...380).contains(height))
+        #expect(height == 268)
       }
     }
   }
@@ -157,7 +173,7 @@
       image = try #require(renderer.cgImage)
     }
     #expect(image.width == width * 2)
-    #expect(image.height > (width == 390 ? 450 : 200))
+    #expect(image.height > (width == 390 ? 450 : 176))
     let data = try #require(
       NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
     try data.write(to: folder.appendingPathComponent(filename))

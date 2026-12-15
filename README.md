@@ -11,13 +11,14 @@ Sonique is an independent SwiftUI companion for LinkBuds Clip (WF-LC900) and WH-
 
 1. Open the waveform in the Mac menu bar. Pair each headset in Bluetooth settings first. Click the Clip or XM5 icon to request that output. Allow Bluetooth access if prompted and click again if needed. The icon pulses while connecting. A short blue line marks the current headset.
 2. Click the other headset to switch. Click the active headset to disconnect it from this Mac. Playback can move to speakers. Sonique tries to restore the previous ordinary output if it is still available. A switch can leave the other headset connected.
-3. Open the menu on the right (ellipsis or current output icon) to choose speakers, wired headphones, displays and other outputs. This menu also controls mode labels, refresh and quit. Apps that manage their own output may differ.
+3. Open the menu on the right (ellipsis or current output icon) to choose speakers, wired headphones, displays and other outputs. Use the same menu to refresh or quit. Apps that manage their own output may differ.
 4. Drag the slider to change the current system volume. Hover for the percentage. The speaker button toggles mute where available. Changing outputs never copies the previous level.
-5. Select a circle below the volume slider to change a headset mode. A blue fill marks a verified setting. An outline indicates a pending request. Hover for the full name even with labels hidden.
+5. Select a circle below the volume slider to change a headset mode. A blue fill marks a verified setting. An outline indicates a pending request. Hover over a circle for its name.
+6. On Clip, click the musical cup to use Background Music at the current distance. Hold or drag the cup horizontally to see three waves in place of the slider. From left to right they represent 我的房间 (My Room), 客厅 (Living Room) and 咖啡厅 (Café). Release to request the highlighted setting. Move vertically more than 65 points to cancel. With the cup focused, use the left and right arrows to step between distances.
 
 | Headset | Modes | Verification |
 | --- | --- | --- |
-| LinkBuds Clip | 标准 (Standard), 背景音 (Background Music), 人声增强 (Voice Boost), 漏音抑制 (Sound Leakage Reduction) | Changes verified on firmware 2.0.3. Keeps background distance. |
+| LinkBuds Clip | 标准 (Standard), 背景音 (Background Music), 人声增强 (Voice Boost), 漏音抑制 (Sound Leakage Reduction) | Mode changes verified on firmware 2.0.3. Distance changes tested with fixtures only. |
 | WH-1000XM5 | 降噪 (Noise Cancellation), 环境声 (Ambient Sound), 均关闭 (both off) | [All three changes verified](docs/progress.md#t-016-native-headphone-controls) on firmware 2.5.1. Keeps ambient level and voice focus. |
 
 A renamed headset or multiple matches can prevent control. Other firmware stays read-only. After a timeout, read again before choosing another mode. If a headset becomes the current Mac output after a connection timeout, Sonique checks the Bluetooth link again and reads the mode once connected. Sonique never repeats a change automatically. If Bluetooth connects without an audio output, check Bluetooth and Sound in System Settings. Sonique does not pair devices, disconnect another host or automatically request a transfer. The OS and headphones can make their own routing choices.

@@ -4,13 +4,14 @@
   @testable import SoniqueKit
 
   private func sample(
-    _ mode: Mode, into transaction: inout ClipTransaction, firmware: String = "2.0.3"
+    _ mode: Mode, into transaction: inout ClipTransaction, firmware: String = "2.0.3",
+    distance: UInt8 = 1
   ) throws -> [[UInt8]] {
     let payloads: [[UInt8]] = [
       [1, 0, 3, 0, 0, 0], [5, 1, 13] + Array("LinkBuds Clip".utf8),
       [5, 2, UInt8(firmware.utf8.count)] + Array(firmware.utf8),
       [7, 0, 4, 0xe6, 0, 0xeb, 0, 0xe8, 0, 0xe9, 0],
-      [0xe7, 9, mode == .background ? 0 : 1, 1],
+      [0xe7, 9, mode == .background ? 0 : 1, distance],
       [0xe7, 6, mode == .voice ? 0 : 1],
       [0xe7, 7, mode == .leakage ? 0 : 1],
     ]
@@ -24,6 +25,38 @@
 
   private let ack0 = MDRFrame(table: 1, sequence: 0, payload: [])
   private let ack1 = MDRFrame(table: 1, sequence: 1, payload: [])
+
+  @Test(arguments: BackgroundRoom.allCases)
+  func roomChangeWhileActiveUsesOneWriteAndChecksDistance(_ room: BackgroundRoom) throws {
+    let before = (room.rawValue + 1) % 3
+    let prior = ClipReading(firmware: "2.0.3", mode: .background, distance: before)
+    var change = ClipTransaction(target: .background, expected: prior, room: room)
+    #expect(
+      try sample(.background, into: &change, distance: before) == [[0xe8, 9, 0, room.rawValue]])
+    _ = try change.receive(ack0)
+    #expect(change.settling && change.reading == nil)
+    _ = change.verify()
+    #expect(try sample(.background, into: &change, distance: room.rawValue).isEmpty)
+    #expect(change.reading?.distance == room.rawValue)
+    var unchanged = ClipTransaction(target: .background, expected: change.reading, room: room)
+    #expect(try sample(.background, into: &unchanged, distance: room.rawValue).isEmpty)
+    #expect(unchanged.reading == change.reading)
+  }
+
+  @Test func requestedRoomRejectsStaleBaselineOrWrongReadback() throws {
+    let prior = ClipReading(firmware: "2.0.3", mode: .voice, distance: 1)
+    var stale = ClipTransaction(target: .background, expected: prior, room: .large)
+    #expect(throws: ClipFailure.inconsistent) { _ = try sample(.voice, into: &stale, distance: 0) }
+    var invalid = ClipTransaction(target: .leakage, expected: prior, room: .small)
+    #expect(throws: ClipFailure.inconsistent) { _ = try sample(.voice, into: &invalid) }
+    var change = ClipTransaction(target: .background, expected: prior, room: .small)
+    #expect(try sample(.voice, into: &change) == [[0xe8, 6, 1]])
+    #expect(try change.receive(ack0).first?.payload == [0xe8, 9, 0, 0])
+    _ = try change.receive(ack1)
+    _ = change.verify()
+    #expect(throws: ClipFailure.inconsistent) { _ = try sample(.background, into: &change) }
+    #expect(change.reading == nil)
+  }
 
   @Test func switchNeedsReadbackAndPreservesDistance() throws {
     var change = ClipTransaction(target: .background)

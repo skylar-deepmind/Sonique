@@ -65,6 +65,12 @@
     }
   }
 
+  enum BackgroundRoom: UInt8, CaseIterable, Sendable {
+    case small = 0
+    case middle = 1
+    case large = 2
+  }
+
   struct ClipReading: Equatable {
     let firmware: String
     let mode: Mode
@@ -132,7 +138,7 @@
           throw ClipFailure.malformed
         }
         if step == .background {
-          guard p[3] < 3 else { throw ClipFailure.unsupported }
+          guard BackgroundRoom(rawValue: p[3]) != nil else { throw ClipFailure.unsupported }
           distance = p[3]
         }
         // The headset uses zero for enabled and one for disabled.
@@ -159,7 +165,8 @@
     private var query = ClipQuery()
     private let target: Mode?
     private let expected: ClipReading?
-    private var originalDistance: UInt8?
+    private let room: BackgroundRoom?
+    private var verificationDistance: UInt8?
     private var commands: [[UInt8]] = []
     private var sequence: UInt8
     private(set) var reading: ClipReading?
@@ -177,9 +184,13 @@
     var start: MDRFrame { MDRFrame(table: 12, sequence: sequence, payload: query.request.payload) }
     var nextSequence: UInt8 { sequence ^ 1 }
 
-    init(target: Mode? = nil, expected: ClipReading? = nil, firstSequence: UInt8 = 0) {
+    init(
+      target: Mode? = nil, expected: ClipReading? = nil, room: BackgroundRoom? = nil,
+      firstSequence: UInt8 = 0
+    ) {
       self.target = target
       self.expected = expected
+      self.room = room
       sequence = firstSequence
     }
 
@@ -221,19 +232,26 @@
           throw ClipFailure.inconsistent
         }
         if phase == .checking {
-          guard sample.mode == target, sample.distance == originalDistance,
+          guard sample.mode == target, sample.distance == verificationDistance,
             sample.firmware == Self.supportedFirmware
           else { throw ClipFailure.inconsistent }
+          reading = sample
+          return responses
         }
-        guard let target, sample.mode != target else {
+        guard room == nil || (target == .background && expected != nil) else {
+          throw ClipFailure.inconsistent
+        }
+        let distance = room?.rawValue ?? sample.distance
+        guard let target, sample.mode != target || sample.distance != distance else {
           reading = sample
           return responses
         }
         guard sample.firmware == Self.supportedFirmware else { throw ClipFailure.unsupported }
-        originalDistance = sample.distance
+        verificationDistance = distance
         commands = [
-          command(sample.mode, enabled: false, distance: sample.distance),
-          command(target, enabled: true, distance: sample.distance),
+          sample.mode == target
+            ? nil : command(sample.mode, enabled: false, distance: sample.distance),
+          command(target, enabled: true, distance: distance),
         ].compactMap { $0 }
         phase = .writing
         responses.append(next(commands.removeFirst()))

@@ -1,8 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"
-     fill="none" stroke="black" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3.5 15C1.3 8.4 5.7 2.8 12 2.8S22.7 8.4 20.5 15" stroke-width="1.9"/>
-  <g stroke="none" fill="black">
-    <rect x="3.1" y="12.4" width="5.2" height="9" rx="2.2" transform="rotate(-17 5.5 17)"/>
-    <rect x="15.7" y="12.4" width="5.2" height="9" rx="2.2" transform="rotate(17 18.5 17)"/>
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="212" viewBox="-10 0 212 212">
+  <defs>
+    <linearGradient id="side" x1="0" y1=".15" x2="1" y2=".5">
+      <stop offset="0" stop-color="#777c81"/>
+      <stop offset="0.16666666666666666" stop-color="#51555a"/>
+      <stop offset="0.3333333333333333" stop-color="#373a3e"/>
+      <stop offset="0.5" stop-color="#27292b"/>
+      <stop offset="0.6666666666666666" stop-color="#17191c"/>
+      <stop offset="0.8333333333333334" stop-color="#27292b"/>
+      <stop offset="1" stop-color="#51555a"/>
+    </linearGradient>
+    <linearGradient id="top" x1=".38" y1="0" x2=".47" y2="1">
+      <stop offset="0" stop-color="#bec3c7"/>
+      <stop offset="0.25" stop-color="#51555a"/>
+      <stop offset="0.5" stop-color="#373a3e"/>
+      <stop offset="0.75" stop-color="#27292b"/>
+      <stop offset="1" stop-color="#17191c"/>
+    </linearGradient>
+    <linearGradient id="outer" x1=".35" y1="0" x2=".63" y2="1">
+      <stop offset="0" stop-color="#51555a"/>
+      <stop offset="0.16666666666666666" stop-color="#51555a"/>
+      <stop offset="0.3333333333333333" stop-color="#373a3e"/>
+      <stop offset="0.5" stop-color="#27292b"/>
+      <stop offset="0.6666666666666666" stop-color="#27292b"/>
+      <stop offset="0.8333333333333334" stop-color="#17191c"/>
+      <stop offset="1" stop-color="#08090b"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop offset="0" stop-color="#17191c"/>
+      <stop offset="0.2" stop-color="#373a3e"/>
+      <stop offset="0.4" stop-color="#51555a"/>
+      <stop offset="0.6" stop-color="#373a3e"/>
+      <stop offset="0.8" stop-color="#27292b"/>
+      <stop offset="1" stop-color="#17191c"/>
+    </linearGradient>
+  </defs>
+  <path d="M8 123C-2 73 19 5 96 5C169 5 197 68 184 123L170 118C182 66 152 20 96 20C41 20 11 67 22 117Z" fill="url(#top)"/>
+  <path fill="none" d="M20 119C8 67 40 18 96 18C154 18 184 67 172 119" stroke="#08090b" stroke-width="3" stroke-linecap="round"/>
+  <path fill="none" d="M11 92C10 45 46 8 96 8C145 8 181 43 181 94" stroke="#bec3c7" stroke-width="1" stroke-linecap="round" opacity="0.5"/>
+  <g transform="rotate(-14 32 159)">
+    <path d="M17 112h11v37H17Z" fill="url(#metal)"/>
+    <path d="M42 114C57 114 62 123 62 139V180Q62 202 42 202Q29 202 26 190V126Q28 114 42 114Z" fill="url(#side)"/>
+    <path d="M36 116Q8 115 8 150V176Q8 199 35 199Z" fill="url(#outer)"/>
+    <path fill="none" d="M35 118V197" stroke="#08090b" stroke-width="1.6" stroke-linecap="round"/>
+    <path fill="none" d="M15 156V165" stroke="#08090b" stroke-width="1.9" stroke-linecap="round"/>
+    <path fill="none" d="M43 118C55 120 58 125 58 134V184" stroke="#777c81" stroke-width="1.5" stroke-linecap="round" opacity="0.35"/>
+  </g>
+  <g transform="translate(192 0)scale(-1 1)">
+    <g transform="rotate(-14 32 159)">
+      <path d="M17 112h11v37H17Z" fill="url(#metal)"/>
+      <path d="M42 114C57 114 62 123 62 139V180Q62 202 42 202Q29 202 26 190V126Q28 114 42 114Z" fill="url(#side)"/>
+      <path d="M36 116Q8 115 8 150V176Q8 199 35 199Z" fill="url(#outer)"/>
+      <path fill="none" d="M35 118V197" stroke="#08090b" stroke-width="1.6" stroke-linecap="round"/>
+      <path fill="none" d="M15 156V165" stroke="#08090b" stroke-width="1.9" stroke-linecap="round"/>
+      <path fill="none" d="M43 118C55 120 58 125 58 134V184" stroke="#777c81" stroke-width="1.5" stroke-linecap="round" opacity="0.35"/>
+    </g>
   </g>
 </svg>

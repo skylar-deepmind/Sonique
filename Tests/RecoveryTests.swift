@@ -19,7 +19,7 @@
         routing: MacRouting(link: { _ in .connected }, connect: { _, _ in }, select: { _ in }),
         authorized: { self.allowed }, backoff: .zero,
         exchange: {
-          mode, _ in
+          mode, _, _ in
           self.requests.append(mode)
           return try await behavior(self.requests.count)
         })

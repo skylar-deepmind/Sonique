@@ -57,11 +57,15 @@
       try await exchange().reading
     }
 
-    static func exchange(changing target: Mode? = nil, from previous: Snapshot? = nil) async throws
+    static func exchange(
+      changing target: Mode? = nil, from previous: Snapshot? = nil, room: BackgroundRoom? = nil
+    ) async throws
       -> Snapshot
     {
       try await run(
-        .clip, transaction: ClipTransaction(target: target),
+        .clip,
+        transaction: ClipTransaction(
+          target: target, expected: room == nil ? nil : previous?.reading, room: room),
         requiredBinding: target == nil ? nil : previous?.binding, changing: target != nil)
     }
 

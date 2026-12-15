@@ -11,11 +11,12 @@ struct SoniqueApp: App {
       MenuBarExtra("Sonique", systemImage: "waveform") {
         QuickPanel(
           state: controller.state, links: controller.links, noise: controller.noise,
-          volume: controller.volume,
+          volume: controller.volume, backgroundRoom: controller.backgroundRoom,
           progress: controller.routeProgress,
           error: controller.routeError ?? (controller.volumeError ? "无法调节音量，请检查系统声音设置。" : nil),
           refresh: controller.refreshAndRead,
-          select: controller.select, selectNoise: controller.selectNoise,
+          select: controller.select, selectRoom: controller.selectRoom,
+          selectNoise: controller.selectNoise,
           changeVolume: controller.changeVolume, connect: controller.connect,
           choose: controller.choose, disconnect: controller.disconnect,
           quit: { NSApp.terminate(nil) }

@@ -6,7 +6,7 @@
     case standard, background, voice, leakage
     case cancelling, ambient, off
 
-    @MainActor static let templates: [Self: NSImage] = {
+    @MainActor static let images: [Self: NSImage] = {
       #if SWIFT_PACKAGE
         let bundle = Bundle.module
       #else
@@ -19,7 +19,7 @@
             forResource: glyph.rawValue, withExtension: "svg", subdirectory: "MacIcons"),
           let image = NSImage(contentsOf: url)
         else { continue }
-        image.isTemplate = true
+        image.isTemplate = glyph != .clip && glyph != .xm5
         images[glyph] = image
       }
       return images
@@ -27,8 +27,9 @@
 
     @MainActor func icon(_ size: CGFloat) -> some View {
       let image =
-        Self.templates[self].map(Image.init(nsImage:)) ?? Image(systemName: "questionmark")
-      return image.renderingMode(.template).resizable().frame(width: size, height: size)
+        Self.images[self].map(Image.init(nsImage:)) ?? Image(systemName: "questionmark")
+      return image.resizable().aspectRatio(contentMode: .fit)
+        .frame(width: self == .clip ? 32 : size, height: size)
         .accessibilityHidden(true)
     }
   }

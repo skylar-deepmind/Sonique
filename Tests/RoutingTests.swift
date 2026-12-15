@@ -49,10 +49,11 @@
             try self.onDisconnect()
           }, interval: .zero),
         authorized: { true },
-        exchange: { mode, _ in
+        exchange: { mode, _, room in
           self.modes.append(mode)
           return .init(
-            reading: .init(firmware: "2.0.3", mode: mode ?? .voice, distance: 1), binding: 1)
+            reading: .init(firmware: "2.0.3", mode: mode ?? .voice, distance: room?.rawValue ?? 1),
+            binding: 1)
         })
     }
 
@@ -63,6 +64,47 @@
         Output(name: speaker.name, bluetooth: false, current: false, routeID: 1),
       ]
     }
+  }
+
+  @Test @MainActor func roomChangesRequireCurrentClipAndSkipDuplicates() async {
+    let fixture = RouteFixture()
+    fixture.makeCurrent()
+    let mac = fixture.controller()
+    mac.refresh()
+    #expect(mac.backgroundRoom == nil)
+    await mac.waitUntilIdle()
+    #expect(mac.backgroundRoom == .middle)
+    mac.selectRoom(.large)
+    mac.selectRoom(.small)
+    #expect(mac.backgroundRoom == nil)
+    await mac.waitUntilIdle()
+    #expect(mac.backgroundRoom == .large)
+    mac.selectRoom(.large)
+    mac.selectRoom(.small)
+    await mac.waitUntilIdle()
+    #expect(mac.backgroundRoom == .small)
+    fixture.routes = [speaker]
+    mac.selectRoom(.middle)
+    await mac.waitUntilIdle()
+    #expect(mac.backgroundRoom == nil)
+    #expect(fixture.modes == [nil, .background, .background])
+  }
+
+  @Test func roomDragFollowsPointerWithoutJitterAndCancelsVertically() {
+    var drag = RoomDrag(.middle)
+    drag.move(CGSize(width: 4, height: 0))
+    #expect(!drag.showing)
+    drag.move(CGSize(width: 31, height: 2))
+    #expect(drag.showing && drag.choice == .large)
+    drag.move(CGSize(width: 25, height: 1))
+    #expect(drag.choice == .large)
+    drag.move(CGSize(width: -150, height: 0))
+    #expect(drag.choice == .small && drag.position == 0)
+    drag.move(CGSize(width: 50, height: 70))
+    drag.move(CGSize(width: 50, height: 0))
+    #expect(drag.cancelled && !drag.showing)
+    #expect(BackgroundRoom.large.stepped(by: 1) == .large)
+    #expect(BackgroundRoom.small.stepped(by: -1) == .small)
   }
 
   @Test @MainActor func linkAloneAndLateRouteNeverTakeOver() async {
@@ -281,7 +323,7 @@
           link = .connected
         }, select: { _ in Issue.record("Unexpected output change") }, interval: .zero),
       authorized: { true },
-      exchange: { _, _ in
+      exchange: { _, _, _ in
         Issue.record("Unexpected Clip command")
         throw ClipFailure.unsupported
       })
