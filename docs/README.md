@@ -18,3 +18,4 @@
 - [Directional headphone rendering](prototypes/2026-12-15-T-015-spatial-rendering.md) compares front, rear and elevated impulse responses.
 - [Virtual speaker distance](prototypes/2026-12-15-T-015-distance.md) compares three room simulations with the current Mac renderer at matched loudness.
 - [Measured room comparison](prototypes/2026-12-15-T-015-measured-rooms.md) tests an overhead speaker and quieter café music using two sets of binaural measurements.
+- [Background distance](prototypes/2026-12-15-T-015-background-distance.md) compares weaker early arrivals at intended and matched loudness.

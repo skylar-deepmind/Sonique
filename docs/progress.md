@@ -4,16 +4,17 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) now has measured overhead and café comparisons after the synthetic rooms sounded too close. Mac 65b7bc9 and iPhone Debug 18 remain unchanged.
+- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) compares G and H after F still sounded too close. Mac 65b7bc9 and iPhone Debug 18 remain unchanged.
 - **Confirmed next action** — None. No new live trials authorized.
-- **Recommendations** — Compare E and F on headphones with processing off. Ask about height, distance and clarity separately. Use B and D to distinguish the previous simulation from the measured top source. Only select a candidate after listening feedback.
-- **Blockers and decisions needed** — No listening result yet. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Measured rooms](prototypes/2026-12-15-T-015-measured-rooms.md), [current renderer](../Sources/SpatialMusic.swift) and [tests](../Tests/SpatialMusicTests.swift).
-- **Verification** — Offline level and segment checks passed. A14 perception and live stability remain open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
+- **Recommendations** — Listen to H during another activity with processing off. Compare G if height or clarity suffers. Use the matched excerpts to separate distance from loudness.
+- **Blockers and decisions needed** — Awaiting feedback on G and H. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Background distance](prototypes/2026-12-15-T-015-background-distance.md), [current renderer](../Sources/SpatialMusic.swift) and [tests](../Tests/SpatialMusicTests.swift).
+- **Verification** — Offline levels, channel balance and segment checks passed. A14 perception and live stability remain open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
 
 ## T-015 Background music on WH-1000XM5
 
 - Status **Completed**
+- 2026-12-15 · From f7e216a, [EXP-010](prototypes/2026-12-15-T-015-background-distance.md) reduced early arrivals and attacks in two quieter renders. Verified both comparisons at intended and matched levels. No playback, tap, headset or app changes. Xcode 26.3 · `./scripts/check` passed with 102 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · From 9af364a, [EXP-009](prototypes/2026-12-15-T-015-measured-rooms.md) used measured BBC top and upper speakers and late TU Berlin hall responses. Verified the four matched excerpts and two quieter original café renders. No tap, playback, headset action or app change. Xcode 26.3 · `./scripts/check` passed with 102 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · From 65b7bc9, the listener reported insufficient distance. [EXP-008](prototypes/2026-12-15-T-015-distance.md) produced three offline alternatives and a control. Verified 44 seconds of stereo at 44.1 kHz, four matching loudness measurements and progressively lower direct energy relative to reflections. No change to app behavior, output or headset. Perception remains untested. Xcode 26.3 · `./scripts/check` passed with 102 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · The listener found 8a09d9c unlike the apparent ceiling or rear source on Clip. Following [EXP-007](prototypes/2026-12-15-T-015-spatial-rendering.md), replaced the short delays with [two elevated rear speakers](../Sources/SpatialMusic.swift) and a shared room. Kept the one switch, capture scope and route handling. No additional live activation.
