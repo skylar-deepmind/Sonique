@@ -2,10 +2,14 @@ import Foundation
 
 /// Only the system route can confirm output. A callback carries no authority to connect.
 struct PhoneHandoff: Equatable {
-  static let name = "Sonique Clip"
+  static func name(_ model: Headphone) -> String { "Sonique " + model.shortName }
   static let scheme = "sonique-clip"
   static let create = URL(string: "shortcuts://create-shortcut")!
-  static let edit = URL(string: "shortcuts://open-shortcut?name=Sonique%20Clip")!
+  static func edit(_ model: Headphone) -> URL {
+    URL(string: "shortcuts://open-shortcut")!.appending(queryItems: [
+      .init(name: "name", value: name(model))
+    ])
+  }
 
   enum Outcome: String, CaseIterable {
     case success, cancel, error
@@ -19,12 +23,13 @@ struct PhoneHandoff: Equatable {
       case .unavailable: "无法打开「快捷指令」，请检查是否已安装。"
       case .cancelled: "已取消连接。"
       case .shortcut: "快捷指令未完成，请检查名称和播放位置。"
-      case .unconfirmed: "未切到 Clip，请检查快捷指令或在「设置 → 蓝牙」中连接。"
+      case .unconfirmed: "未切到所选耳机，请检查快捷指令或在「设置 → 蓝牙」中连接。"
       }
     }
   }
 
   struct Request: Equatable {
+    let model: Headphone
     let id = UUID()
     let deadline: ContinuousClock.Instant
 
@@ -38,7 +43,7 @@ struct PhoneHandoff: Equatable {
       components.host = "x-callback-url"
       components.path = "/run-shortcut"
       components.queryItems =
-        [URLQueryItem(name: "name", value: PhoneHandoff.name)]
+        [URLQueryItem(name: "name", value: PhoneHandoff.name(model))]
         + Outcome.allCases.map {
           URLQueryItem(name: "x-" + $0.rawValue, value: callback($0).absoluteString)
         }
@@ -48,16 +53,19 @@ struct PhoneHandoff: Equatable {
 
   private(set) var request: Request?
   private(set) var failure: Failure?
+  private(set) var target: Headphone?
   private var returned = false
 
   mutating func begin(
-    enabled: Bool, active: Bool, output: ClipState, busy: Bool,
+    model: Headphone = .clip, enabled: Bool, active: Bool, output: ClipState, busy: Bool,
     now: ContinuousClock.Instant = .now
   ) -> Request? {
     guard enabled, active, !busy, request == nil,
-      output.detection == .missing || output.detection == .available
+      output.detection != .checking, output.detection != .failed,
+      !output.outputs.contains(where: { $0.current && $0.headphone == model })
     else { return nil }
-    let next = Request(deadline: now.advanced(by: .seconds(15)))
+    target = model
+    let next = Request(model: model, deadline: now.advanced(by: .seconds(15)))
     request = next
     failure = nil
     returned = false
@@ -87,7 +95,7 @@ struct PhoneHandoff: Equatable {
   }
 
   mutating func observe(_ output: ClipState, now: ContinuousClock.Instant = .now) {
-    if output.singleClipOutput {
+    if let target, output.outputs.count == 1, output.currentHeadphone == target {
       self = Self()
     } else if let request, now >= request.deadline {
       self.request = nil

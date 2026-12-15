@@ -41,15 +41,19 @@ private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
   #expect(state.detection == .current)
 }
 
-@Test func previewIsEphemeralAndIndependent() {
-  var state = ClipState()
+@Test func onlyUnambiguousBluetoothModelsAreCurrent() {
   #expect(Mode.allCases.map(\.rawValue) == ["标准", "背景音", "人声增强", "漏音抑制"])
-  for mode in Mode.allCases {
-    state.selectPreview(mode)
-    #expect(state.preview == mode)
-    #expect(state.detection == .checking)
+  var state = ClipState()
+  state.refresh { [xm5, standby] }
+  #expect(state.currentHeadphone == .xm5)
+  #expect(state.phoneOutputHint == nil)
+  for routes in [
+    [xm5, clip], [xm5, xm5], [Output(name: xm5.name, bluetooth: false, current: true)],
+    [Output(name: "WF-1000XM5", bluetooth: true, current: true)],
+  ] {
+    state.refresh { routes }
+    #expect(state.currentHeadphone == nil)
   }
-  #expect(ClipState().preview == nil)
 }
 
 #if os(macOS)
@@ -60,11 +64,10 @@ private let standby = Output(name: "WF-LC900", bluetooth: true, current: false)
   }
 #endif
 
-@Test func aReadIsIndependentOfThePreviewAndExpiresOnRouteChange() {
+@Test func aReadExpiresOnRouteChange() {
   var state = ClipState()
   state.refresh { [clip] }
   state.headset = .result(.voice)
-  state.selectPreview(.background)
   #expect(state.headset == .result(.voice))
   state.refresh { [xm5] }
   #expect(state.headset == .idle)

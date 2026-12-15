@@ -10,16 +10,23 @@ struct SoniqueApp: App {
     #if os(macOS)
       MenuBarExtra("Sonique", systemImage: "waveform") {
         QuickPanel(
-          state: controller.state, link: controller.link, progress: controller.routeProgress,
-          error: controller.routeError, refresh: controller.refreshAndRead, read: controller.read,
-          select: controller.select, connect: controller.connect, choose: controller.choose,
-          quit: {
-            controller.music.stop()
-            NSApp.terminate(nil)
-          }, music: controller.music.status, setMusic: controller.setBackgroundMusic,
-          tuning: controller.music.tuning
+          state: controller.state, links: controller.links, noise: controller.noise,
+          volume: controller.volume,
+          progress: controller.routeProgress,
+          error: controller.routeError ?? (controller.volumeError ? "无法调节音量，请检查系统声音设置。" : nil),
+          refresh: controller.refreshAndRead, read: controller.read,
+          select: controller.select, selectNoise: controller.selectNoise,
+          changeVolume: controller.changeVolume, connect: controller.connect,
+          choose: controller.choose,
+          quit: { NSApp.terminate(nil) }
         )
         .onAppear { controller.present() }
+        .task {
+          while !Task.isCancelled {
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            controller.refreshVolume()
+          }
+        }
       }
       .menuBarExtraStyle(.window)
     #else
@@ -34,7 +41,8 @@ struct SoniqueApp: App {
     @State private var details = PhoneReader()
     @AppStorage("clipShortcutEnabled") private var shortcutEnabled = false
     @State private var handoff = PhoneHandoff()
-    @State private var showingSetup = false
+    @AppStorage("xm5ShortcutEnabled") private var xm5Enabled = false
+    @State private var setup: Headphone?
     @Environment(\.openURL) private var openURL
     #if DEBUG
       private static let modeFirst = ProcessInfo.processInfo.arguments.contains(
@@ -45,19 +53,17 @@ struct SoniqueApp: App {
         query: PhoneModeChannel.exchange)
     #endif
     @Environment(\.scenePhase) private var phase
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-      GeometryReader { bounds in
+      Group {
         ScrollView {
           Panel(
             state: state,
-            layout: typeSize.isAccessibilitySize || bounds.size.width < 350 ? .list : .grid,
             refresh: refresh, select: select,
             phoneMode: modeAction,
             connection: Panel.PhoneConnection(
-              handoff: handoff, configured: shortcutEnabled, connect: connect,
-              configure: { showingSetup = true }),
+              handoff: handoff, configured: configured, connect: connect,
+              configure: { setup = $0 }),
             phoneStatus: details.status,
             readDetails: {
               refresh()
@@ -68,9 +74,9 @@ struct SoniqueApp: App {
         }.background(Panel.backdrop.ignoresSafeArea()).scrollBounceBehavior(.basedOnSize)
       }
       .task { await SystemAudio.observe(refresh) }
-      .sheet(isPresented: $showingSetup) {
-        PhoneConnectionSetup(configured: shortcutEnabled) { enabled in
-          shortcutEnabled = enabled
+      .sheet(item: $setup) { model in
+        PhoneConnectionSetup(model: model, configured: configured(model)) { enabled in
+          if model == .clip { shortcutEnabled = enabled } else { xm5Enabled = enabled }
           handoff = PhoneHandoff()
         }
       }
@@ -93,12 +99,16 @@ struct SoniqueApp: App {
       }
     }
 
-    private func connect() {
-      guard phase == .active, !showingSetup else { return }
+    private func configured(_ model: Headphone) -> Bool {
+      model == .clip ? shortcutEnabled : xm5Enabled
+    }
+
+    private func connect(_ model: Headphone) {
+      guard phase == .active, setup == nil else { return }
       refresh()
       guard
         let request = handoff.begin(
-          enabled: shortcutEnabled, active: phase == .active, output: state,
+          model: model, enabled: configured(model), active: phase == .active, output: state,
           busy: modeAction?.status.pending == true)
       else { return }
       openURL(request.url) { accepted in
@@ -110,8 +120,6 @@ struct SoniqueApp: App {
       #if DEBUG
         guard phase == .active else { return }
         modes.select(mode)
-      #else
-        state.selectPreview(mode)
       #endif
     }
 

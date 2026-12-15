@@ -18,11 +18,10 @@ targets:
     sources: [App, Sources]
     settings:
       base:
-        INFOPLIST_FILE: Config/Mac.plist
         INFOPLIST_KEY_LSUIElement: YES
         ENABLE_APP_SANDBOX: YES
         ENABLE_RESOURCE_ACCESS_BLUETOOTH: YES
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "点按时连接已配对的 LinkBuds Clip，读取型号、固件和音效，并按你的选择切换音效。"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "连接已配对的 LinkBuds Clip 或 WH-1000XM5，读取耳机信息并按你的选择切换模式。"
   SoniquePhone:
     type: application
     platform: iOS
@@ -31,7 +30,7 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: Config/PhoneDebug.plist
-          CURRENT_PROJECT_VERSION: 18
+          CURRENT_PROJECT_VERSION: 19
           INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "读取当前 LinkBuds Clip 的电量、固件版本和音效，并在你点按时切换音效。"
         Release:
           INFOPLIST_FILE: Config/PhoneRelease.plist

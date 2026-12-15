@@ -9,23 +9,23 @@
       switch self {
       case .unchecked: "蓝牙状态待检查"
       case .denied: "未获蓝牙访问权限"
-      case .missing: "未找到已配对的 Clip"
-      case .multiple: "已配对多副 Clip"
-      case .paired: "蓝牙已配对，未连接"
+      case .missing: "未配对"
+      case .multiple: "已配对多副同型号耳机"
+      case .paired: "已配对"
       case .connected: "蓝牙已连接"
       }
     }
   }
 
   @MainActor struct MacRouting {
-    var link: () -> ClipLink
-    var connect: @MainActor (ClipLink) async throws -> Void
+    var link: (Headphone) -> ClipLink
+    var connect: @MainActor (Headphone, ClipLink) async throws -> Void
     var select: (UInt32) throws -> Void
     var interval: Duration = .milliseconds(200)
 
     static let system = MacRouting(
-      link: { inspect().0 },
-      connect: { expected in
+      link: { inspect($0).0 },
+      connect: { model, expected in
         // Both the initial permission prompt and the baseband request can block.
         try await Task.detached {
           if expected == .unchecked {
@@ -33,7 +33,7 @@
             // Permission may arrive long after the tap. Require a fresh connection request.
             return
           }
-          let (status, device) = inspect()
+          let (status, device) = inspect(model)
           guard status == .paired, let device else { return }
           guard device.openConnection() == kIOReturnSuccess || device.isConnected() else {
             throw ClipFailure.disconnected
@@ -42,7 +42,7 @@
       },
       select: SystemAudio.setDefault)
 
-    nonisolated private static func inspect() -> (ClipLink, IOBluetoothDevice?) {
+    nonisolated private static func inspect(_ model: Headphone) -> (ClipLink, IOBluetoothDevice?) {
       switch CBManager.authorization {
       case .notDetermined: return (.unchecked, nil)
       case .allowedAlways: break
@@ -50,7 +50,7 @@
       }
       let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
       let matches = paired.filter {
-        Output(name: $0.name ?? "", bluetooth: true, current: false).matchesClip
+        Output(name: $0.name ?? "", bluetooth: true, current: false).headphone == model
       }
       guard let device = matches.first else { return (.missing, nil) }
       guard matches.count == 1 else { return (.multiple, nil) }

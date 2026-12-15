@@ -48,11 +48,13 @@ enum Mode: String, CaseIterable, Sendable {
   case leakage = "漏音抑制"
 }
 
-enum HeadsetRead: Equatable {
+typealias HeadsetRead = ModeRead<Mode>
+
+enum ModeRead<Choice: RawRepresentable & Equatable>: Equatable where Choice.RawValue == String {
   case idle, loading, retrying
-  case result(Mode)
-  case switching(Mode)
-  case readOnly(Mode)
+  case result(Choice)
+  case switching(Choice)
+  case readOnly(Choice)
   case failure(String)
 
   var changing: Bool {
@@ -64,7 +66,7 @@ enum HeadsetRead: Equatable {
     changing || self == .loading || self == .retrying
   }
 
-  var confirmed: Mode? {
+  var confirmed: Choice? {
     switch self {
     case .result(let mode), .readOnly(let mode): mode
     default: nil
@@ -96,17 +98,30 @@ struct ClipState {
     return names.isEmpty ? nil : names.joined(separator: "、")
   }
 
+  var currentOutput: Output? {
+    let current = outputs.filter(\.current)
+    return current.count == 1 ? current.first : nil
+  }
+
+  var currentHeadphone: Headphone? {
+    guard let model = currentOutput?.headphone,
+      outputs.filter({ $0.headphone == model }).count == 1
+    else { return nil }
+    return model
+  }
+
   var singleClipOutput: Bool {
     outputs.count == 1 && detection == .current
   }
 
   var phoneOutputHint: String? {
-    switch detection {
+    if currentHeadphone != nil { return nil }
+    return switch detection {
     case .checking: nil
     case .failed: "无法读取音频输出，请刷新。"
     case .current where singleClipOutput: nil
     case .current: "请只选择 Clip 作为输出。"
-    case .available, .missing: "找不到 Clip 时，可在「设置 → 蓝牙」中连接。"
+    case .available, .missing: "找不到耳机时，请在「设置 → 蓝牙」中连接。"
     }
   }
 
@@ -114,13 +129,14 @@ struct ClipState {
     guard output.selectable, output.routeID != nil, !output.name.isEmpty,
       outputs.contains(output), !output.current
     else { return false }
-    if output.matchesClip && routeIDs.count != 1 { return false }
+    if let model = output.headphone, outputs.filter({ $0.headphone == model }).count != 1 {
+      return false
+    }
     return outputs.filter { $0.name == output.name && $0.bluetooth == output.bluetooth }.count == 1
   }
 
   private(set) var routeIDs: Set<UInt32> = []
   private(set) var detection: Detection = .checking
-  private(set) var preview: Mode?
 
   mutating func refresh(using read: () throws -> [Output]) {
     let previous = detection
@@ -135,9 +151,5 @@ struct ClipState {
       detection = .failed
     }
     if detection != previous || routeIDs != previousIDs { headset = .idle }
-  }
-
-  mutating func selectPreview(_ mode: Mode) {
-    preview = mode
   }
 }

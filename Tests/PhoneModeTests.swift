@@ -334,9 +334,7 @@
     #expect(broken.mode == nil)
   }
 
-  @Test @MainActor func phoneReadIsIndependentOfPreviewAndExpires() async {
-    var state = ClipState()
-    state.selectPreview(.voice)
+  @Test @MainActor func phoneReadExpiresOnFailureAndInactivity() async {
     var attempts = 0
     let reader = PhoneModeReader(
       route: { "route" },
@@ -355,7 +353,6 @@
     #expect(attempts == 1)
     #expect(reader.status == .readOnly(.background))
     #expect(!reader.status.canChange)
-    #expect(state.preview == .voice)
     reader.read()
     #expect(reader.status.confirmed == nil)
     await reader.waitUntilIdle()

@@ -5,43 +5,49 @@
   @testable import SoniqueKit
 
   @Test @MainActor func renderLayouts() throws {
-    var mobileCases: [(PanelLayout, String, HeadsetRead?)] = [
-      (.grid, "phone", nil),
-      (.grid, "phone-read", .readOnly(.voice)),
-      (.grid, "phone-live", .result(.background)),
-      (.list, "phone-switch", .switching(.leakage)),
-      (.grid, "phone-unconfirmed", .failure("未能确认切换，耳机音效可能已变化。请重新读取。")),
-      (.list, "phone-large", .loading),
-      (.compact, "phone-retry", .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")),
+    var mobileCases: [(String, HeadsetRead?)] = [
+      ("phone", nil), ("phone-xm5", nil), ("phone-idle", nil),
+      ("phone-read", .readOnly(.voice)),
+      ("phone-live", .result(.background)),
+      ("phone-switch", .switching(.leakage)),
+      ("phone-unconfirmed", .failure("未能确认切换，耳机音效可能已变化。请重新读取。")),
+      ("phone-large", .loading),
+      ("phone-retry", .failure("未找到音效服务。若耳机还连着其他设备，可断开那边的连接后重试。")),
     ]
     #if DEBUG
       mobileCases += [
-        (.grid, "phone-input-early", .failure(PhoneReadFailure.earlyInput.message)),
-        (.list, "phone-input-mixed", .failure(PhoneReadFailure.mixedInput.message)),
-        (.compact, "phone-input-other", .failure(PhoneReadFailure.otherFrames.message)),
-        (.grid, "phone-query-partial", .failure(PhoneReadFailure.pendingQuery(4).message)),
-        (.list, "phone-query-timeout", .failure(PhoneReadFailure.noReply(4).message)),
-        (.grid, "phone-query-ack", .failure(PhoneReadFailure.noReply(4, .acknowledgement).message)),
+        ("phone-input-early", .failure(PhoneReadFailure.earlyInput.message)),
+        ("phone-input-mixed", .failure(PhoneReadFailure.mixedInput.message)),
+        ("phone-input-other", .failure(PhoneReadFailure.otherFrames.message)),
+        ("phone-query-partial", .failure(PhoneReadFailure.pendingQuery(4).message)),
+        ("phone-query-timeout", .failure(PhoneReadFailure.noReply(4).message)),
+        ("phone-query-ack", .failure(PhoneReadFailure.noReply(4, .acknowledgement).message)),
         (
-          .compact, "phone-query-fragment",
+          "phone-query-fragment",
           .failure(PhoneReadFailure.noReply(4, .incomplete).message)
         ),
-        (.list, "phone-query-pending", .failure(PhoneReadFailure.noReply(4, .pending).message)),
-        (.grid, "phone-before-change", .failure(PhoneReadFailure.beforeChange.message)),
-        (.list, "phone-verifying", .failure(PhoneReadFailure.verifyingChange.message)),
+        ("phone-query-pending", .failure(PhoneReadFailure.noReply(4, .pending).message)),
+        ("phone-before-change", .failure(PhoneReadFailure.beforeChange.message)),
+        ("phone-verifying", .failure(PhoneReadFailure.verifyingChange.message)),
       ]
     #endif
-    for (layout, name, mode) in mobileCases {
+    for (name, mode) in mobileCases {
       var state = ClipState()
       state.refresh { [Output(name: "LinkBuds Clip", bluetooth: true, current: true, routeID: 1)] }
-      state.headset = .result(.voice)
+      if name == "phone-xm5" {
+        state.refresh { [Output(name: "WH-1000XM5", bluetooth: true, current: true)] }
+      } else if name == "phone-idle" {
+        state.refresh { [Output(name: "iPhone 扬声器", bluetooth: false, current: true)] }
+      }
       var details = PhoneInfo()
       details.acceptBattery(Data([87]))
       details.acceptFirmware(Data("2.0.3".utf8))
-      state.selectPreview(.background)
       let panel = Panel(
-        state: state, layout: layout, refresh: {}, select: { _ in },
-        phoneMode: mode.map { ($0, {}) }, phoneStatus: .information(details), readDetails: {}
+        state: state, refresh: {}, select: { _ in },
+        phoneMode: mode.map { ($0, {}) },
+        connection: .init(
+          handoff: PhoneHandoff(), configured: { _ in true }, connect: { _ in }, configure: { _ in }
+        ), phoneStatus: .information(details), readDetails: {}
       ).dynamicTypeSize(name == "phone-large" ? .accessibility1 : .large)
       try render(panel.frame(width: 390).background(Panel.backdrop), name, width: 390)
     }
@@ -49,7 +55,7 @@
 
   @Test @MainActor func renderMenus() throws {
     let cases: [(String, ClipLink, HeadsetRead?)] = [
-      ("menu-xm5", .paired, nil), ("menu-xm5-on", .paired, nil), ("menu-xm5-error", .paired, nil),
+      ("menu-xm5", .paired, nil), ("menu-xm5-error", .paired, nil),
       ("menu-xm5-dark", .paired, nil), ("menu-xm5-options", .paired, nil),
       ("menu", .connected, .result(.voice)), ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
@@ -72,24 +78,22 @@
       }
       state.refresh { outputs }
       state.headset = mode ?? .idle
-      let tuning = MusicTuning(defaults: nil)
-      if name == "menu-xm5-dark" { tuning.select(.ceiling) }
+      let xm5 = name.hasPrefix("menu-xm5")
       if name == "menu-xm5-options" {
-        tuning.select(.cafe)
-        tuning.adjust(\.distance, to: 82)
         outputs.append(
           Output(name: "MacBook Pro 扬声器", bluetooth: false, current: false, routeID: 2))
         state.refresh { outputs }
       }
       let dark = name.hasSuffix("-dark")
       let menu = QuickPanel(
-        state: state, link: link, progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
-        refresh: {}, read: {}, select: { _ in }, connect: {}, choose: { _ in }, quit: {},
-        music: name == "menu-xm5-on"
-          ? .running : name == "menu-xm5-error" ? .failed(XM5Audio.Failure.silent.message) : .off,
-        setMusic: { _ in }, tuning: tuning,
-        expanded: name == "menu-outputs" || name == "menu-xm5-options",
-        adjusting: ["menu-xm5-on", "menu-xm5-dark", "menu-xm5-options"].contains(name))
+        state: state, links: [.clip: link, .xm5: xm5 ? .connected : .paired],
+        noise: name == "menu-xm5-error"
+          ? .failure("未能确认切换结果，请重新读取。") : xm5 ? .result(.ambient) : .idle,
+        volume: OutputVolume(level: 0.42, muted: false),
+        progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
+        refresh: {}, read: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
+        connect: { _ in }, choose: { _ in }, quit: {},
+        expanded: name == "menu-outputs" || name == "menu-xm5-options")
       try render(
         menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
         name, width: 296, dark: dark)
@@ -107,7 +111,7 @@
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2
     let image: CGImage
-    if name.hasPrefix("menu-xm5") {
+    if name.hasPrefix("menu") {
       // ImageRenderer omits the AppKit-backed sliders.
       let host = NSHostingView(rootView: view)
       host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

@@ -108,4 +108,25 @@ struct PhoneHandoffTests {
       #expect(state.request == nil)
     }
   }
+
+  @Test func independentXM5ShortcutRequiresItsOwnRoute() throws {
+    let xm5 = Output(name: "WH-1000XM5", bluetooth: true, current: true)
+    var state = PhoneHandoff()
+    let attempt = state.begin(
+      model: .xm5, enabled: true, active: true, output: route(clip), busy: false)
+    let request = try #require(attempt)
+    #expect(request.url.absoluteString.contains("name=Sonique%20XM5"))
+    let accepted = state.handle(request.callback(.success))
+    #expect(accepted)
+    state.observe(route(clip))
+    state.observe(route(xm5, phone))
+    #expect(state.request == request)
+    state.observe(route(xm5))
+    #expect(state == PhoneHandoff())
+    #expect(
+      state.begin(model: .xm5, enabled: true, active: true, output: route(xm5), busy: false) == nil)
+    #expect(
+      state.begin(model: .clip, enabled: true, active: true, output: route(xm5), busy: false) != nil
+    )
+  }
 }

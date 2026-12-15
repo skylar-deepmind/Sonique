@@ -18,9 +18,9 @@
       MacController(
         outputs: { self.routes },
         routing: MacRouting(
-          link: { self.link },
+          link: { _ in self.link },
           connect: {
-            self.connections.append($0)
+            self.connections.append($1)
             try self.onConnect()
           },
           select: {
@@ -177,5 +177,89 @@
     #expect(mac.routeProgress == nil)
     #expect(mac.state.currentName == speaker.name)
     #expect(f.connections.count == 1 && f.selections == [2])
+  }
+
+  @Test @MainActor func modelSpecificRequestsAndModeInvalidation() async {
+    let xm5 = Output(name: "WH-1000XM5", bluetooth: true, current: true, routeID: 3)
+    var routes = [speaker]
+    var connections: [Headphone] = []
+    var changes: [NoiseMode?] = []
+    var link = ClipLink.paired
+    let mac = MacController(
+      noiseExchange: { target, previous in
+        changes.append(target)
+        if target != nil { #expect(previous?.binding == 9) }
+        return .init(
+          reading: .init(
+            firmware: "2.5.1", mode: target ?? .ambient,
+            ambientSelected: target == nil, focus: 0, level: 12), binding: 9)
+      },
+      outputs: { routes },
+      routing: MacRouting(
+        link: { $0 == .xm5 ? link : .missing },
+        connect: { model, _ in
+          connections.append(model)
+          routes = [xm5]
+          link = .connected
+        }, select: { _ in Issue.record("Unexpected output change") }, interval: .zero),
+      authorized: { true },
+      exchange: { _, _ in
+        Issue.record("Unexpected Clip command")
+        throw ClipFailure.unsupported
+      })
+    mac.refresh()
+    mac.connect(.clip)
+    mac.connect(.xm5)
+    mac.connect(.xm5)
+    await mac.waitUntilIdle()
+    #expect(connections == [.xm5])
+    #expect(mac.noise == .result(.ambient))
+    mac.select(.voice)
+    mac.selectNoise(.ambient)
+    mac.selectNoise(.cancelling)
+    mac.selectNoise(.off)
+    await mac.waitUntilIdle()
+    #expect(changes == [nil, .cancelling])
+    #expect(mac.noise == .result(.cancelling))
+    routes = [speaker]
+    mac.selectNoise(.off)
+    #expect(mac.noise == .idle && mac.state.headset == .idle)
+    #expect(changes == [nil, .cancelling])
+  }
+
+  @Test @MainActor func volumeFollowsOnlyTheObservedOutput() {
+    var routes = [speaker]
+    var levels = [UInt32(1): 0.12, 2: 0.25]
+    var writes: [UInt32] = []
+    let mac = MacController(
+      volumeControl: VolumeControl(
+        read: { id in .init(level: levels[id] ?? 0, muted: false) },
+        write: { id, action in
+          writes.append(id)
+          guard case .level(let new) = action else { throw ClipFailure.disconnected }
+          levels[id] = new
+        }), outputs: { routes },
+      routing: MacRouting(link: { _ in .connected }, connect: { _, _ in }, select: { _ in }),
+      authorized: { false })
+    mac.refresh()
+    #expect(mac.volume?.level == 0.12)
+    levels[1] = 0.4
+    mac.refreshVolume()
+    #expect(mac.volume?.level == 0.4)
+    mac.changeVolume(speaker, .level(.nan))
+    mac.changeVolume(speaker, .level(1.1))
+    mac.changeVolume(speaker, .level(0.2))
+    #expect(mac.volume?.level == 0.2)
+    let clip = Output(name: "LinkBuds Clip", bluetooth: true, current: true, routeID: 2)
+    routes = [clip]
+    mac.changeVolume(speaker, .level(0.9))
+    #expect(writes == [1] && mac.volume?.level == 0.25)
+    mac.changeVolume(clip, .mute(true))
+    #expect(mac.volumeError && mac.volume?.muted == false)
+    mac.changeVolume(clip, .level(0.18))
+    #expect(!mac.volumeError && mac.volume?.level == 0.18)
+    routes = []
+    mac.refresh()
+    #expect(mac.volume == nil && writes == [1, 2, 2])
   }
 #endif

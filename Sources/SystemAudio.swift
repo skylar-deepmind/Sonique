@@ -1,4 +1,5 @@
 #if os(macOS)
+  import AudioToolbox
   import CoreAudio
   import Foundation
 
@@ -73,11 +74,6 @@
           try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
         else { return nil }
         let transport = try number(id, kAudioDevicePropertyTransportType)
-        if transport == kAudioDeviceTransportTypeAggregate,
-          try string(id, kAudioDevicePropertyDeviceUID).hasPrefix(XM5Audio.privatePrefix)
-        {
-          return nil
-        }
         let wireless =
           transport == kAudioDeviceTransportTypeBluetooth
           || transport == kAudioDeviceTransportTypeBluetoothLE
@@ -88,6 +84,40 @@
           current: id == current,
           routeID: id, selectable: selectable)
       }
+    }
+
+    static func volume(_ id: UInt32) throws -> OutputVolume {
+      var property = address(
+        kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+        scope: kAudioDevicePropertyScopeOutput)
+      var scalar: Float32 = 0
+      var bytes = UInt32(MemoryLayout.size(ofValue: scalar))
+      var writable = DarwinBoolean(false)
+      guard AudioObjectIsPropertySettable(id, &property, &writable) == noErr, writable.boolValue,
+        AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &scalar) == noErr,
+        (0...1).contains(scalar)
+      else { throw ReadError.unavailable }
+      let mute = try? number(id, kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput)
+      return OutputVolume(level: Double(scalar), muted: mute.map { $0 != 0 })
+    }
+
+    static func setVolume(_ id: UInt32, _ action: VolumeAction) throws {
+      let selector: AudioObjectPropertySelector
+      var value: UInt32
+      switch action {
+      case .level(let level):
+        guard (0...1).contains(level) else { throw ReadError.unavailable }
+        selector = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
+        value = Float32(level).bitPattern
+      case .mute(let mute):
+        selector = kAudioDevicePropertyMute
+        value = mute ? 1 : 0
+      }
+      var property = address(selector, scope: kAudioDevicePropertyScopeOutput)
+      guard try number(system, kAudioHardwarePropertyDefaultOutputDevice) == id,
+        AudioObjectSetPropertyData(
+          id, &property, 0, nil, UInt32(MemoryLayout.size(ofValue: value)), &value) == noErr
+      else { throw ReadError.unavailable }
     }
 
     static func setDefault(_ id: AudioObjectID) throws {

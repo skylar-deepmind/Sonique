@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>NSAudioCaptureUsageDescription</key>
-    <string>开启背景音时，在本机实时处理发往 WH-1000XM5 的系统声音，模拟远处播放的听感。不会保存或上传音频。</string>
-</dict>
-</plist>
