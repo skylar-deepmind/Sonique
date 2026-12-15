@@ -2,6 +2,8 @@
 
 ## T-016 · 2026-12-15
 
+- Q-002 and Q-004 · 2026-12-15 revision. Prioritize native mode changes on Mac and the headset. A failed iPhone mode read need not block listening or a handoff. Retain experimental reads and require verification before showing a mode. The requested Clip cycle would replace Sound Leakage Reduction with Background Music if supported. [EXP-014](prototypes/2026-12-15-T-016-clip-taps.md) found no such assignment on firmware 2.0.3. Keep all four Mac choices and the stock headset gesture.
+
 - Q-003 · 2026-12-15 revision. The listener approved the headset-first [Mac menu](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) with seven selected mode icons. Click the active headset to disconnect from Mac, the other to connect or select it. Keep ordinary outputs behind the right-hand menu. This replaces the output grid in 0c2d280 because two rows of circles were hard to distinguish. See [A18](project-prompt.md#acceptance-criteria).
 - Earlier Q-003 · 2026-12-15, superseded above. The listener wanted compact circular icons in the Mac menu and direct access to other audio outputs even without a Sony headset. [SCR-002](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) replaces the expandable picker and text rows from the earlier T-016 layout. This revision leaves iPhone unchanged. See [A18](project-prompt.md#acceptance-criteria).
 

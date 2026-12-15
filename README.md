@@ -22,6 +22,8 @@ Sonique is an independent SwiftUI companion for LinkBuds Clip (WF-LC900) and WH-
 
 A renamed headset or multiple matches can prevent control. Other firmware stays read-only. After a timeout, read again before choosing another mode. If a headset becomes the current Mac output after a connection timeout, Sonique checks the Bluetooth link again and reads the mode once connected. Sonique never repeats a change automatically. If Bluetooth connects without an audio output, check Bluetooth and Sound in System Settings. Sonique does not pair devices, disconnect another host or automatically request a transfer. The OS and headphones can make their own routing choices.
 
+With the default Clip controls, [double-tap the left earbud](https://helpguide.sony.net/mdr/2999/v1/en/contents/F067_Switching_the_sound_according_to_the_content_being_played_or_the_usage_situation.html) to cycle through Standard, Voice Boost and Sound Leakage Reduction. Firmware 2.0.3 offers [no preset to substitute Background Music](docs/prototypes/2026-12-15-T-016-clip-taps.md). Select it on Mac while Clip is the current output. Sonique does not copy mode settings between devices.
+
 ## Use on iPhone
 
 Use the output icon in **当前输出** to open the system picker. If the headset is absent, use Settings → Bluetooth. Adjust the current output with the system volume slider on a physical iPhone. [Apple’s volume control](https://developer.apple.com/documentation/mediaplayer/mpvolumeview) cannot change volume in Simulator.

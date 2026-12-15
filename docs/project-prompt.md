@@ -12,7 +12,7 @@ Help a Mac and iPhone listener locate LinkBuds Clip when Sound Connect misses th
 
 Original milestone · Build a native starter on each platform, implement read-only route detection, exercise the four choices locally with an explicit preview label and give the next contributor a single check command. No competing model controls, EQ editor, accounts, network service, firmware updates, audio interruption or unverified writes. Leave new inconveniences unallocated until observed.
 
-[T-016](decisions.md#t-016--2026-12-15) extends the initial scope to both headphones on both hosts. Only native modes are in scope. The T-015 Mac playback simulation and A14 are retired.
+[T-016](decisions.md#t-016--2026-12-15) extends the initial scope to both headphones on both hosts. Only native modes are in scope. The T-015 Mac playback simulation and A14 are retired. A9 and A10 remain optional iPhone investigations. A15 does not require a successful mode read. The [stock Clip gesture](prototypes/2026-12-15-T-016-clip-taps.md) remains independent of the four Mac controls.
 
 ## Acceptance criteria
 

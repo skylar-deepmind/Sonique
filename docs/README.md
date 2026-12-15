@@ -22,3 +22,4 @@
 - [Stereo detail](prototypes/2026-12-15-T-015-stereo-detail.md) compares the tonal balance of a direct stereo path with the previous distant setting.
 - [WH-1000XM5 native controls](prototypes/2026-12-15-T-016-xm5-control.md) checks mode and volume support on Mac.
 - [Clip battery reporting](prototypes/2026-12-15-T-016-clip-battery.md) compares the generic battery field with native headset data.
+- [Clip tap assignments](prototypes/2026-12-15-T-016-clip-taps.md) checks whether Background Music can replace Sound Leakage Reduction in the double-tap cycle.
