@@ -5,27 +5,18 @@
   @testable import SoniqueKit
 
   private func process(_ input: [Float], rate: Double, chunk: Int = 512) throws -> [Float] {
-    let render = try XM5Audio.Render(rate: rate)
+    let room = try SpatialMusic(rate: rate)
     var output = [Float](repeating: 0, count: input.count)
-    input.withUnsafeBytes { source in
-      output.withUnsafeMutableBytes { sink in
-        for start in stride(from: 0, to: source.count, by: chunk * 8) {
-          let count = UInt32(min(source.count - start, chunk * 8))
-          var incoming = AudioBufferList(
-            mNumberBuffers: 1,
-            mBuffers: AudioBuffer(
-              mNumberChannels: 2, mDataByteSize: count,
-              mData: UnsafeMutableRawPointer(mutating: source.baseAddress!.advanced(by: start))))
-          var outgoing = AudioBufferList(
-            mNumberBuffers: 1,
-            mBuffers: AudioBuffer(
-              mNumberChannels: 2, mDataByteSize: count, mData: sink.baseAddress!.advanced(by: start)
-            ))
-          render.run(&incoming, &outgoing)
+    input.withUnsafeBufferPointer { source in
+      output.withUnsafeMutableBufferPointer { sink in
+        for start in stride(from: 0, to: input.count, by: chunk * 2) {
+          let count = min(chunk, (input.count - start) / 2)
+          let ok = room.process(
+            source.baseAddress! + start, into: sink.baseAddress! + start, frames: count)
+          #expect(ok)
         }
       }
     }
-    #expect(!render.status.withLock { $0.invalid })
     return output
   }
 

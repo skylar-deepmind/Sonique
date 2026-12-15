@@ -50,6 +50,7 @@
   @Test @MainActor func renderMenus() throws {
     let cases: [(String, ClipLink, HeadsetRead?)] = [
       ("menu-xm5", .paired, nil), ("menu-xm5-on", .paired, nil), ("menu-xm5-error", .paired, nil),
+      ("menu-xm5-dark", .paired, nil), ("menu-xm5-options", .paired, nil),
       ("menu", .connected, .result(.voice)), ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
       ("menu-outputs", .connected, nil), ("menu-partial", .connected, nil),
@@ -71,15 +72,27 @@
       }
       state.refresh { outputs }
       state.headset = mode ?? .idle
+      let tuning = MusicTuning(defaults: nil)
+      if name == "menu-xm5-dark" { tuning.select(.ceiling) }
+      if name == "menu-xm5-options" {
+        tuning.select(.cafe)
+        tuning.adjust(\.distance, to: 82)
+        outputs.append(
+          Output(name: "MacBook Pro 扬声器", bluetooth: false, current: false, routeID: 2))
+        state.refresh { outputs }
+      }
+      let dark = name.hasSuffix("-dark")
       let menu = QuickPanel(
         state: state, link: link, progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
         refresh: {}, read: {}, select: { _ in }, connect: {}, choose: { _ in }, quit: {},
         music: name == "menu-xm5-on"
           ? .running : name == "menu-xm5-error" ? .failed(XM5Audio.Failure.silent.message) : .off,
-        setMusic: { _ in }, expanded: name == "menu-outputs")
+        setMusic: { _ in }, tuning: tuning,
+        expanded: name == "menu-outputs" || name == "menu-xm5-options",
+        adjusting: ["menu-xm5-on", "menu-xm5-dark", "menu-xm5-options"].contains(name))
       try render(
-        menu.background(name == "menu-dark" ? Color(white: 0.18) : Color(white: 0.96)),
-        name, width: 296, dark: name == "menu-dark")
+        menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
+        name, width: 296, dark: dark)
     }
   }
 
@@ -93,7 +106,25 @@
     let view = content.environment(\.colorScheme, dark ? .dark : .light)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2
-    let image = try #require(renderer.cgImage)
+    let image: CGImage
+    if name.hasPrefix("menu-xm5") {
+      // ImageRenderer omits the AppKit-backed sliders.
+      let host = NSHostingView(rootView: view)
+      host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      host.frame.size = host.fittingSize
+      host.layoutSubtreeIfNeeded()
+      let rep = try #require(
+        NSBitmapImageRep(
+          bitmapDataPlanes: nil,
+          pixelsWide: Int(host.bounds.width * 2), pixelsHigh: Int(host.bounds.height * 2),
+          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+      rep.size = host.bounds.size
+      host.cacheDisplay(in: host.bounds, to: rep)
+      image = try #require(rep.cgImage)
+    } else {
+      image = try #require(renderer.cgImage)
+    }
     #expect(image.width == width * 2)
     #expect(image.height > (width == 390 ? 450 : 200))
     let data = try #require(

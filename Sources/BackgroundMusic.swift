@@ -27,14 +27,19 @@
     }
 
     typealias Start = @Sendable (UInt32) async throws -> Session
+    let tuning: MusicTuning
     private let start: Start
     private var output: UInt32?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var session: Session?
     private(set) var status = Status.off
 
-    init(start: @escaping Start = XM5Audio.start) {
-      self.start = start
+    init(tuning: MusicTuning = MusicTuning(), start: Start? = nil) {
+      self.tuning = tuning
+      self.start =
+        start ?? { [control = tuning.control] id in
+          try await XM5Audio.start(id, control: control)
+        }
     }
 
     func update(output: UInt32?) {

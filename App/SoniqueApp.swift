@@ -16,7 +16,8 @@ struct SoniqueApp: App {
           quit: {
             controller.music.stop()
             NSApp.terminate(nil)
-          }, music: controller.music.status, setMusic: controller.setBackgroundMusic
+          }, music: controller.music.status, setMusic: controller.setBackgroundMusic,
+          tuning: controller.music.tuning
         )
         .onAppear { controller.present() }
       }

@@ -52,7 +52,9 @@
     let quit: () -> Void
     let music: BackgroundMusic.Status
     let setMusic: @MainActor (Bool) -> Void
+    let tuning: MusicTuning
     @State var expanded = false
+    @State var adjusting = false
 
     private var hint: String? {
       if state.detection == .failed { return "无法读取输出，请刷新。" }
@@ -157,23 +159,40 @@
       let on = music == .running
       let pending = music == .starting
       return VStack(alignment: .leading, spacing: 0) {
-        Toggle(isOn: Binding(get: { on || pending }, set: { setMusic($0) })) {
-          HStack(spacing: 10) {
-            Image(systemName: "music.note").font(.system(size: 15, weight: .medium))
-              .frame(width: 32).foregroundStyle(on ? Color.accentColor : .secondary)
-              .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-              Text("背景音").fontWeight(.medium)
-              Text(pending ? "正在等待系统声音…" : "Mac 模拟 · 拉远音乐")
-                .font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 0) {
+          Toggle(isOn: Binding(get: { on || pending }, set: { setMusic($0) })) {
+            HStack(spacing: 10) {
+              Image(systemName: "music.note").font(.system(size: 15, weight: .medium))
+                .frame(width: 32).foregroundStyle(on ? Color.accentColor : .secondary)
+                .accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 2) {
+                Text("背景音").fontWeight(.medium)
+                Text(pending ? "正在等待系统声音…" : "Mac 模拟 · " + tuning.current.scene.title)
+                  .font(.caption).foregroundStyle(.secondary)
+              }
+              Spacer()
             }
-            Spacer()
+          }.toggleStyle(MusicSwitch(pending: pending))
+            .accessibilityLabel("背景音，Mac 模拟")
+            .accessibilityValue(pending ? "正在等待系统声音" : on ? "开" : "关")
+            .help("在 Mac 上处理发往耳机的系统声音，切换输出后自动关闭")
+          Button {
+            adjusting.toggle()
+          } label: {
+            Image(systemName: "slider.horizontal.3")
+              .font(.system(size: 14, weight: .medium))
+              .foregroundStyle(adjusting ? Color.white : .primary)
+              .frame(width: 28, height: 26)
+              .background(
+                adjusting ? Color.accentColor : .primary.opacity(0.07),
+                in: RoundedRectangle(cornerRadius: 7))
           }
-        }.toggleStyle(MusicSwitch(pending: pending))
-          .accessibilityLabel("背景音，Mac 模拟")
-          .accessibilityValue(pending ? "正在等待系统声音" : on ? "开" : "关")
-          .help("在 Mac 上处理发往耳机的系统声音，切换输出后自动关闭")
+          .accessibilityLabel(adjusting ? "收起背景音调节" : "调节背景音")
+          .help(adjusting ? "收起调节" : "选择模式并单独调节")
+          .padding(.trailing, 8)
+        }
         if case .failed(let message) = music { notice(message) }
+        if adjusting { MusicControls(tuning: tuning) }
       }
     }
 

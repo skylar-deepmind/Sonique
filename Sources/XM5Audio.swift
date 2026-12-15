@@ -21,12 +21,14 @@
       }
     }
 
-    static func start(_ id: UInt32) async throws -> BackgroundMusic.Session {
+    static func start(_ id: UInt32, control: MusicTuning.Control) async throws
+      -> BackgroundMusic.Session
+    {
       guard #available(macOS 14.2, *) else { throw Failure.oldSystem }
       let pipe = Pipeline()
       do {
         try Task.checkCancellation()
-        try pipe.open(id)
+        try pipe.open(id, control: control)
         for _ in 0..<40 {
           try await Task.sleep(for: .milliseconds(100))
           let signal = pipe.signal
@@ -109,11 +111,11 @@
 
     // Core Audio serializes this object's render calls. The UI reads only the small signal snapshot.
     final class Render: @unchecked Sendable {
-      private let room: SpatialMusic
+      private let room: MusicRoom
       let status = OSAllocatedUnfairLock(initialState: Signal())
 
-      init(rate: Double) throws {
-        do { room = try SpatialMusic(rate: rate) } catch { throw Failure.spatial }
+      init(rate: Double, control: MusicTuning.Control) throws {
+        do { room = try MusicRoom(rate: rate, control: control) } catch { throw Failure.spatial }
       }
 
       func run(
@@ -164,13 +166,13 @@
         return !sample.invalid && DispatchTime.now().uptimeNanoseconds - sample.last < 1_000_000_000
       }
 
-      func open(_ id: AudioDeviceID) throws {
+      func open(_ id: AudioDeviceID, control: MusicTuning.Control) throws {
         try checkOutput(id)
         guard try streamCount(id, kAudioDevicePropertyScopeOutput) == 1,
           try streamCount(id, kAudioDevicePropertyScopeInput) == 0
         else { throw Failure.format }
         let sampleRate = try rate(id, kAudioDevicePropertyScopeOutput)
-        let renderer = try Render(rate: sampleRate)
+        let renderer = try Render(rate: sampleRate, control: control)
         let uid = try SystemAudio.string(id, kAudioDevicePropertyDeviceUID)
         let description = CATapDescription(
           excludingProcesses: [try selfProcess()], deviceUID: uid, stream: 0)

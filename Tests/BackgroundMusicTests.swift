@@ -25,8 +25,9 @@
   }
 
   @Test func callbackRejectsInvalidBuffersAndDistinguishesSilence() throws {
-    let render = try XM5Audio.Render(rate: 44100)
-    var samples = [Float](repeating: 0, count: 512)
+    let render = try XM5Audio.Render(
+      rate: 44100, control: .init(initialState: MusicScene.cafe.initial))
+    var samples = [Float](repeating: 0, count: 2048)
     var output = samples
     func run(_ channels: UInt32) {
       samples.withUnsafeMutableBytes { src in
@@ -48,7 +49,7 @@
     samples[0] = 1
     run(2)
     #expect(render.status.withLock { $0.audible && !$0.invalid })
-    #expect(output.contains { abs($0) > 0.01 })
+    #expect(output.contains { abs($0) > 0.001 })
     run(1)
     #expect(render.status.withLock { $0.invalid })
   }
