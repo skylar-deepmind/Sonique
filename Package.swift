@@ -5,7 +5,7 @@ let package = Package(
   name: "Sonique",
   platforms: [.macOS(.v14), .iOS(.v17)],
   targets: [
-    .target(name: "SoniqueKit", path: "Sources"),
+    .target(name: "SoniqueKit", path: "Sources", resources: [.copy("MacIcons")]),
     .testTarget(name: "SoniqueTests", dependencies: ["SoniqueKit"], path: "Tests"),
   ]
 )

@@ -36,48 +36,63 @@
     }
   }
 
-  enum OutputButton: Equatable, Identifiable {
-    case route(Output)
-    case headset(Headphone, ClipLink)
+  enum HeadsetAction: Equatable {
+    case connect
+    case choose(Output)
+    case disconnect(Output)
+    case unavailable(String)
 
-    enum ID: Hashable {
-      case route(UInt32?)
-      case headset(Headphone)
+    var enabled: Bool {
+      if case .unavailable = self { return false }
+      return true
     }
 
-    var id: ID {
+    func title(_ model: Headphone) -> String {
       switch self {
-      case .route(let output): .route(output.routeID)
-      case .headset(let model, _): .headset(model)
+      case .connect: "连接 " + model.rawValue
+      case .choose: "切换至 " + model.rawValue
+      case .disconnect: "断开 " + model.rawValue
+      case .unavailable(let reason): model.rawValue + " · " + reason
       }
     }
+  }
 
-    var symbol: String {
-      switch self {
-      case .route(let output):
-        if let model = output.headphone { return model.symbol }
-        if output.kind == .builtIn && output.name.localizedCaseInsensitiveContains("Mac mini") {
-          return "macmini.fill"
-        }
-        return output.kind.symbol
-      case .headset(let model, _): return model.symbol
-      }
-    }
-
-    static func items(_ state: ClipState, links: [Headphone: ClipLink]) -> [Self] {
-      guard state.detection != .checking, state.detection != .failed else { return [] }
-      var items: [Self] = []
-      for model in Headphone.allCases {
-        let matches = state.outputs.filter { $0.headphone == model }
-        if !matches.isEmpty {
-          items += matches.map(Self.route)
-        } else if let link = links[model], link != .missing && link != .denied {
-          items.append(.headset(model, link))
-        }
-      }
-      let others = state.outputs.filter { $0.headphone == nil && ($0.selectable || $0.current) }
+  extension ClipState {
+    var otherOutputs: [Output] {
+      outputs.filter { $0.headphone == nil && ($0.selectable || $0.current) }
         .sorted { $0.kind.rawValue < $1.kind.rawValue }
-      return items + others.map(Self.route)
+    }
+
+    func action(for model: Headphone, link: ClipLink) -> HeadsetAction {
+      guard detection != .checking, detection != .failed else { return .unavailable("输出未知") }
+      let matches = outputs.filter { $0.headphone == model }
+      guard matches.count <= 1 else { return .unavailable("检测到多副同型号耳机") }
+      if let output = matches.first {
+        if canChoose(output) { return .choose(output) }
+        if currentHeadphone == model, link == .connected, output.routeID != nil {
+          return .disconnect(output)
+        }
+        return .unavailable(output.current ? "当前输出 · " + link.title : "不可用")
+      }
+      switch link {
+      case .paired, .unchecked: return .connect
+      case .connected: return .unavailable("等待音频输出")
+      default: return .unavailable(link.title)
+      }
+    }
+  }
+
+  extension Output {
+    var symbol: String {
+      if kind == .builtIn && name.localizedCaseInsensitiveContains("Mac mini") {
+        return "macmini.fill"
+      }
+      return kind.symbol
+    }
+    var inactive: Output {
+      Output(
+        name: name, bluetooth: bluetooth, current: false, routeID: routeID,
+        selectable: selectable, kind: kind)
     }
   }
 #endif

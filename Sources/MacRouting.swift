@@ -17,10 +17,26 @@
     }
   }
 
+  enum RoutingActivity: Equatable {
+    case connecting(Headphone)
+    case selecting(Headphone?)
+    case disconnecting(Headphone)
+
+    var model: Headphone? {
+      switch self {
+      case .connecting(let model), .disconnecting(let model): model
+      case .selecting(let model): model
+      }
+    }
+  }
+
   @MainActor struct MacRouting {
     var link: (Headphone) -> ClipLink
     var connect: @MainActor (Headphone, ClipLink) async throws -> Void
     var select: (UInt32) throws -> Void
+    var disconnect: @MainActor (Output) async throws -> Void = { _ in
+      throw ClipFailure.unsupported
+    }
     var interval: Duration = .milliseconds(200)
 
     static let system = MacRouting(
@@ -40,7 +56,18 @@
           }
         }.value
       },
-      select: SystemAudio.setDefault)
+      select: SystemAudio.setDefault,
+      disconnect: { output in
+        try await Task.detached {
+          guard let model = output.headphone else { throw ClipFailure.unsupported }
+          let (status, device) = inspect(model)
+          var live = ClipState()
+          live.refresh(using: SystemAudio.read)
+          guard status == .connected, let device, live.currentHeadphone == model,
+            live.currentOutput == output, device.closeConnection() == kIOReturnSuccess
+          else { throw ClipFailure.disconnected }
+        }.value
+      })
 
     nonisolated private static func inspect(_ model: Headphone) -> (ClipLink, IOBluetoothDevice?) {
       switch CBManager.authorization {

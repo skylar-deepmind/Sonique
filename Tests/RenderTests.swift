@@ -53,11 +53,19 @@
     }
   }
 
+  @Test @MainActor func allMenuGlyphsLoadAsTemplates() {
+    let modes = Mode.allCases.map(\.glyph) + NoiseMode.allCases.map(\.glyph)
+    #expect(modes == [.standard, .background, .voice, .leakage, .cancelling, .ambient, .off])
+    #expect(Set(MacGlyph.templates.keys) == Set(modes + [.clip, .xm5]))
+    #expect(MacGlyph.templates.values.allSatisfy { $0.isTemplate && $0.isValid })
+  }
+
   @Test @MainActor func renderMenus() throws {
     let cases: [(String, ClipLink, HeadsetRead?)] = [
       ("menu-xm5", .paired, nil), ("menu-xm5-error", .paired, nil),
       ("menu-xm5-dark", .paired, nil), ("menu-xm5-options", .paired, nil),
-      ("menu", .connected, .result(.voice)), ("menu-connect", .paired, nil),
+      ("menu", .connected, .result(.voice)), ("menu-switching", .connected, .switching(.voice)),
+      ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
       ("menu-outputs", .missing, nil), ("menu-partial", .connected, nil),
       ("menu-many", .paired, nil), ("menu-fixed", .missing, nil),
@@ -100,17 +108,17 @@
         noise: name == "menu-xm5-error"
           ? .failure("未能确认切换结果，请重新读取。") : xm5 ? .result(.ambient) : .idle,
         volume: fixed ? nil : OutputVolume(level: 0.42, muted: false),
-        progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
+        progress: name == "menu-wait" ? .connecting(.clip) : nil, error: nil,
         refresh: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
-        connect: { _ in }, choose: { _ in }, quit: {})
+        connect: { _ in }, choose: { _ in }, disconnect: { _ in }, quit: {})
       let height = try render(
         menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
-        name, width: 296, dark: dark)
-      if ["menu-outputs", "menu-select", "menu-connect"].contains(name) {
-        #expect(height <= 240)
+        name, width: 276, dark: dark)
+      if ["menu-outputs", "menu-select", "menu-connect", "menu-wait"].contains(name) {
+        #expect(height == 214)
       }
-      if ["menu", "menu-xm5"].contains(name) {
-        #expect(height <= 360)
+      if ["menu", "menu-xm5", "menu-switching", "menu-loading"].contains(name) {
+        #expect((318...380).contains(height))
       }
     }
   }

@@ -10,6 +10,8 @@
     var link: ClipLink = .paired
     var routes = [speaker]
     var connections: [ClipLink] = []
+    var disconnections: [Output] = []
+    var onDisconnect: () throws -> Void = {}
     var selections: [UInt32] = []
     var modes: [Mode?] = []
     var onChoose: () throws -> Void = {}
@@ -17,6 +19,16 @@
 
     func controller() -> MacController {
       MacController(
+        volumeControl: VolumeControl(
+          read: { _ in .init(level: 0.25, muted: false) },
+          write: { _, _ in Issue.record("Unexpected volume write") }),
+        noiseExchange: { target, _ in
+          #expect(target == nil)
+          return .init(
+            reading: .init(
+              firmware: "2.5.1", mode: .ambient, ambientSelected: true,
+              focus: 0, level: 12), binding: 8)
+        },
         outputs: { self.routes },
         routing: MacRouting(
           link: { _ in self.link },
@@ -27,6 +39,10 @@
           select: {
             self.selections.append($0)
             try self.onChoose()
+          },
+          disconnect: { output in
+            self.disconnections.append(output)
+            try self.onDisconnect()
           }, interval: .zero),
         authorized: { true },
         exchange: { mode, _ in
@@ -280,7 +296,7 @@
         name: "External Headphones") == .wired)
     let jack = Output(name: "WH-1000XM5", bluetooth: false, current: false, routeID: 4, kind: wired)
     #expect(jack.headphone == nil)
-    #expect(OutputButton.route(jack).symbol == wired.symbol)
+    #expect(jack.symbol == wired.symbol)
   }
 
   @Test func outputButtonsMergeAvailableAndPairedModelsOnlyOnce() {
@@ -293,21 +309,134 @@
     let hidden = Output(
       name: "Helper", bluetooth: false, current: false, routeID: 5, selectable: false,
       kind: .virtual)
-    let extras: [OutputButton] = [.route(system), .route(jack), .route(display)]
+    let extras = [system, jack, display]
     state.refresh { [display, hidden, system, jack] }
-    #expect(OutputButton.items(state, links: [.clip: .denied, .xm5: .denied]) == extras)
-    let links: [Headphone: ClipLink] = [.clip: .paired, .xm5: .paired]
-    #expect(
-      OutputButton.items(state, links: links) == [
-        .headset(.clip, .paired), .headset(.xm5, .paired),
-      ] + extras)
+    #expect(state.otherOutputs == extras)
+    for model in Headphone.allCases {
+      #expect(!state.action(for: model, link: .denied).enabled)
+      #expect(state.action(for: model, link: .paired) == .connect)
+    }
     state.refresh { [display, hidden, system, jack, clipRoute] }
-    let items = OutputButton.items(state, links: links)
-    #expect(items == [.route(clipRoute), .headset(.xm5, .paired)] + extras)
-    #expect(Set(items.map(\.id)).count == 5)
-    #expect(Set(items.map(\.symbol)).count == 5)
+    #expect(state.otherOutputs == extras)
+    #expect(state.action(for: .clip, link: .paired) == .choose(clipRoute))
+    #expect(state.action(for: .xm5, link: .paired) == .connect)
     state.refresh { throw ClipFailure.disconnected }
-    #expect(OutputButton.items(state, links: links).isEmpty)
+    #expect(state.otherOutputs.isEmpty)
+    #expect(!state.action(for: .clip, link: .paired).enabled)
+  }
+
+  @Test @MainActor func connectAndSelectOnlyDuringTheExplicitRequest() async {
+    let f = RouteFixture()
+    f.onConnect = {
+      f.link = .connected
+      f.routes.append(clipRoute)
+    }
+    f.onChoose = { f.makeCurrent() }
+    let mac = f.controller()
+    mac.refresh()
+    mac.connect()
+    #expect(mac.routeProgress == .connecting(.clip))
+    await mac.waitUntilIdle()
+    #expect(f.selections == [2])
+    #expect(mac.state.currentHeadphone == .clip)
+    #expect(mac.state.headset.confirmed == .voice)
+    f.link = .paired
+    f.routes = [speaker]
+    f.onConnect = {
+      f.link = .connected
+      f.routes = [Output(name: "Other", bluetooth: false, current: true, routeID: 7), clipRoute]
+    }
+    mac.refresh()
+    mac.connect()
+    await mac.waitUntilIdle()
+    #expect(f.selections == [2])
+    #expect(mac.state.currentOutput?.routeID == 7)
+  }
+
+  @Test @MainActor func disconnectOnlyCurrentHeadsetAndRestoreAvailableOutput() async throws {
+    let f = RouteFixture()
+    let mac = f.controller()
+    mac.refresh()
+    mac.disconnect(speaker)
+    f.makeCurrent()
+    mac.refresh()
+    await mac.waitUntilIdle()
+    let clip = try #require(mac.state.currentOutput)
+    #expect(mac.state.action(for: .clip, link: .connected) == .disconnect(clip))
+    f.onDisconnect = {
+      f.link = .paired
+      f.routes = [
+        speaker.inactive, Output(name: "Screen", bluetooth: false, current: true, routeID: 3),
+      ]
+    }
+    f.onChoose = { f.routes = [speaker] }
+    mac.disconnect(clip)
+    mac.disconnect(clip)
+    #expect(mac.routeProgress == .disconnecting(.clip))
+    await mac.waitUntilIdle()
+    #expect(f.disconnections == [clip] && f.selections == [1])
+    #expect(mac.state.currentOutput == speaker && mac.routeError == nil)
+    #expect(mac.state.headset == .idle)
+  }
+
+  @Test @MainActor func disconnectRechecksRouteAndRequiresObservedRemoval() async {
+    let f = RouteFixture()
+    let xm = Output(name: "WH-1000XM5", bluetooth: true, current: true, routeID: 8)
+    f.link = .connected
+    f.routes = [xm]
+    let mac = f.controller()
+    mac.refresh()
+    #expect(mac.state.action(for: .xm5, link: .connected) == .disconnect(xm))
+    #expect(!mac.state.action(for: .xm5, link: .multiple).enabled)
+    mac.disconnect(xm)
+    f.routes = [speaker, xm.inactive]
+    await mac.waitUntilIdle()
+    #expect(f.disconnections.isEmpty)
+    f.routes = [xm]
+    mac.refresh()
+    mac.disconnect(xm)
+    await mac.waitUntilIdle()
+    #expect(mac.routeError != nil && mac.state.currentOutput == xm)
+    #expect(f.disconnections == [xm] && f.selections.isEmpty)
+    f.onDisconnect = {
+      f.link = .paired
+      f.routes = [speaker]
+    }
+    mac.disconnect(xm)
+    await mac.waitUntilIdle()
+    #expect(mac.state.currentOutput == speaker && mac.routeError == nil)
+    #expect(f.disconnections == [xm, xm] && f.selections.isEmpty)
+  }
+
+  @Test @MainActor func disconnectNeverTargetsDuplicatesOrReusesAReplacedFallback() async throws {
+    let f = RouteFixture()
+    let mac = f.controller()
+    mac.refresh()
+    f.makeCurrent()
+    let clip = try #require(f.routes.first)
+    f.routes.append(Output(name: "LinkBuds Clip", bluetooth: true, current: false, routeID: 88))
+    mac.refresh()
+    #expect(!mac.state.action(for: .clip, link: .connected).enabled)
+    mac.disconnect(clip)
+    #expect(mac.routeProgress == nil)
+    f.makeCurrent()
+    mac.refresh()
+    await mac.waitUntilIdle()
+    mac.select(.leakage)
+    mac.disconnect(clip)
+    await mac.waitUntilIdle()
+    #expect(f.disconnections.isEmpty)
+    f.onDisconnect = {
+      f.link = .paired
+      f.routes = [
+        Output(name: "Other", bluetooth: false, current: false, routeID: 1),
+        Output(name: "Screen", bluetooth: false, current: true, routeID: 9),
+      ]
+    }
+    mac.disconnect(clip)
+    await mac.waitUntilIdle()
+    #expect(f.disconnections == [clip])
+    #expect(f.selections.isEmpty && mac.state.currentOutput?.routeID == 9)
   }
 
   @Test @MainActor func switchOrdinaryOutputsWithoutEitherHeadset() async {

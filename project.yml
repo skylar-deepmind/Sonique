@@ -15,17 +15,26 @@ targets:
   SoniqueMac:
     type: application
     platform: macOS
-    sources: [App, Sources]
+    sources:
+      - App
+      - path: Sources
+        excludes: [MacIcons]
+      - path: Sources/MacIcons
+        type: folder
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_KEY_LSUIElement: YES
         ENABLE_APP_SANDBOX: YES
         ENABLE_RESOURCE_ACCESS_BLUETOOTH: YES
-        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "连接已配对的 LinkBuds Clip 或 WH-1000XM5，读取耳机信息并按你的选择切换模式。"
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "连接或断开已配对的 LinkBuds Clip 或 WH-1000XM5，读取耳机信息并按你的选择切换模式。"
   SoniquePhone:
     type: application
     platform: iOS
-    sources: [App, Sources]
+    sources:
+      - App
+      - path: Sources
+        excludes: [MacIcons]
     settings:
       configs:
         Debug:

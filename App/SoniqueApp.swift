@@ -17,7 +17,7 @@ struct SoniqueApp: App {
           refresh: controller.refreshAndRead,
           select: controller.select, selectNoise: controller.selectNoise,
           changeVolume: controller.changeVolume, connect: controller.connect,
-          choose: controller.choose,
+          choose: controller.choose, disconnect: controller.disconnect,
           quit: { NSApp.terminate(nil) }
         )
         .onAppear { controller.present() }

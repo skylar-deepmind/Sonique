@@ -2,7 +2,8 @@
 
 ## T-016 · 2026-12-15
 
-- Q-003 · The listener wants compact circular icons in the Mac menu and direct access to other audio outputs even without a Sony headset. [SCR-002](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) replaces the expandable picker and text rows from the earlier T-016 layout. This revision leaves iPhone unchanged. See [A18](project-prompt.md#acceptance-criteria).
+- Q-003 · 2026-12-15 revision. The listener approved the headset-first [Mac menu](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) with seven selected mode icons. Click the active headset to disconnect from Mac, the other to connect or select it. Keep ordinary outputs behind the right-hand menu. This replaces the output grid in 0c2d280 because two rows of circles were hard to distinguish. See [A18](project-prompt.md#acceptance-criteria).
+- Earlier Q-003 · 2026-12-15, superseded above. The listener wanted compact circular icons in the Mac menu and direct access to other audio outputs even without a Sony headset. [SCR-002](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) replaces the expandable picker and text rows from the earlier T-016 layout. This revision leaves iPhone unchanged. See [A18](project-prompt.md#acceptance-criteria).
 
 - Q-001 and Q-003 · The listener now wants both Clip and WH-1000XM5 on Mac and iPhone, current output volume and minimal surfaces. This extends T-013 and T-014 while retaining explicit handoff and menu-only Mac access.
 - Q-002 and Q-004 · Native modes only. Keep the four Clip choices, including [firmware background music](https://www.sony.com/electronics/support/software/00377959). Add [noise cancellation, ambient sound and off](https://helpguide.sony.net/mdr/wh1000xm5/v1/en/contents/TP1000541015.html) on XM5 for Mac. This replaces all T-015 simulation and tuning requirements. [A15–A17](project-prompt.md#acceptance-criteria) supersede A14. See [EXP-012](prototypes/2026-12-15-T-016-xm5-control.md).

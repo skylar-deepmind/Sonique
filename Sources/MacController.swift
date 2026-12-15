@@ -22,7 +22,8 @@
     private(set) var links: [Headphone: ClipLink] = [:]
     var link: ClipLink { links[.clip] ?? .unchecked }
     private var currentLink: ClipLink? { state.currentHeadphone.flatMap { links[$0] } }
-    private(set) var routeProgress: String?
+    private(set) var routeProgress: RoutingActivity?
+    private var previousOutput: Output?
     private(set) var routeError: String?
     private let routing: MacRouting
     @ObservationIgnored private var routeTask: Task<Void, Never>?
@@ -81,6 +82,13 @@
       let oldLink = currentLink
       for model in Headphone.allCases { links[model] = routing.link(model) }
       state.refresh(using: outputs)
+      if let current = state.currentOutput, current.headphone == nil, current.selectable,
+        current.routeID != nil
+      {
+        previousOutput = current
+      } else if let previousOutput, !state.outputs.contains(previousOutput.inactive) {
+        self.previousOutput = nil
+      }
       if before.outputs != state.outputs || oldLink != currentLink { routeError = nil }
       if before.currentOutput != state.currentOutput { volumeError = false }
       refreshVolume()
@@ -139,67 +147,124 @@
         !state.outputs.contains(where: { $0.headphone == model }),
         expected == .paired || expected == .unchecked
       else { return }
-      let requestingAccess = expected == .unchecked
-      invalidateMode()
+      let original = state.currentOutput
       routeError = nil
-      routeProgress = requestingAccess ? "正在检查蓝牙…" : "正在连接 " + model.shortName + "…"
+      routeProgress = .connecting(model)
       routeTask = Task {
         defer { endRouting() }
         do {
           try await routing.connect(model, expected)
           refresh()
-          guard !requestingAccess else { return }
-          for _ in 0..<25 {
-            if state.outputs.contains(where: { $0.headphone == model }) { return }
-            try await Task.sleep(for: routing.interval)
-            refresh()
+          guard expected == .paired else { return }
+          // Complete only this tap, while its original route is still current.
+          for attempt in 0...25 {
+            let arrived = state.currentHeadphone == model
+            if arrived && links[model] == .connected { return }
+            guard arrived || state.currentOutput == original, state.detection != .failed else {
+              break
+            }
+            if let target = state.outputs.first(where: { $0.headphone == model }),
+              links[model] == .connected, state.canChoose(target)
+            {
+              if requestSelection(target) { await verifySelection(target, original: original) }
+              return
+            }
+            if attempt < 25 {
+              try await Task.sleep(for: routing.interval)
+              refresh()
+            }
           }
         } catch { refresh() }
-        if !state.outputs.contains(where: { $0.headphone == model }) {
-          routeError = "未找到 " + model.shortName + " 输出，请检查系统蓝牙设置。"
+        if state.currentHeadphone != model {
+          routeError = "未确认 " + model.shortName + " 输出，请重试。"
         }
       }
     }
 
-    func choose(_ output: Output) {
-      guard routeProgress == nil, !changing, !output.current,
-        let id = output.routeID, state.canChoose(output)
+    func disconnect(_ output: Output) {
+      guard routeProgress == nil, !changing, let model = output.headphone,
+        state.currentHeadphone == model, output == state.currentOutput,
+        output.routeID != nil, links[model] == .connected
       else { return }
-      let original = state.outputs.first(where: \.current)
+      let fallback = previousOutput?.inactive
+      let reading = operation
+      if pending { invalidateMode() }
+      routeError = nil
+      routeProgress = .disconnecting(model)
+      routeTask = Task {
+        defer { endRouting() }
+        // Let any cancelled RFCOMM read close its channel first.
+        await reading?.value
+        refresh()
+        guard state.currentOutput == output, state.currentHeadphone == model,
+          links[model] == .connected
+        else {
+          routeError = "输出已变化，请重新选择。"
+          return
+        }
+        do {
+          try await routing.disconnect(output)
+          for attempt in 0...25 {
+            if attempt > 0 { try await Task.sleep(for: routing.interval) }
+            refresh()
+            guard state.detection != .failed, links[model] == .paired,
+              !state.outputs.contains(where: { $0.headphone == model })
+            else { continue }
+            // Restore a known ordinary output only on an explicit disconnect.
+            let current = state.currentOutput
+            if let fallback, current?.headphone == nil, state.canChoose(fallback),
+              requestSelection(fallback)
+            {
+              await verifySelection(fallback, original: current)
+            }
+            return
+          }
+        } catch { refresh() }
+        routeError = "未确认 " + model.shortName + " 已断开，请检查蓝牙设置。"
+      }
+    }
+
+    func choose(_ output: Output) {
+      guard routeProgress == nil, !changing, state.canChoose(output) else { return }
+      let original = state.currentOutput
       refresh()
-      guard !changing, state.canChoose(output),
-        state.outputs.first(where: \.current) == original
-      else {
+      guard state.currentOutput == original, state.canChoose(output) else {
         routeError = "输出已变化，请重新选择。"
         return
       }
-      // A slow automatic mode read must not prevent leaving Clip.
-      invalidateMode()
-      routeError = nil
-      routeProgress = "正在切换输出…"
-      do {
-        try routing.select(id)
-      } catch {
-        refresh()
-        routeError = "无法切换，请在「系统设置 → 声音」中选择输出。"
+      guard requestSelection(output) else {
         endRouting()
         return
       }
       routeTask = Task {
         defer { endRouting() }
-        for attempt in 0...10 {
-          if attempt > 0 { try? await Task.sleep(for: routing.interval) }
-          refresh()
-          let current = state.outputs.first(where: \.current)
-          if current?.routeID == id, current?.name == output.name,
-            current?.bluetooth == output.bluetooth
-          {
-            return
-          }
-          if current != original || !state.outputs.contains(output) { break }
-        }
-        routeError = "未确认输出切换，请检查当前输出。"
+        await verifySelection(output, original: original)
       }
+    }
+
+    private func requestSelection(_ output: Output) -> Bool {
+      guard let id = output.routeID, state.canChoose(output) else { return false }
+      invalidateMode()
+      routeError = nil
+      routeProgress = .selecting(output.headphone)
+      do {
+        try routing.select(id)
+        return true
+      } catch {
+        refresh()
+        routeError = "无法切换，请在「系统设置 → 声音」中选择输出。"
+        return false
+      }
+    }
+
+    private func verifySelection(_ output: Output, original: Output?) async {
+      for attempt in 0...10 {
+        if attempt > 0 { try? await Task.sleep(for: routing.interval) }
+        refresh()
+        if state.currentOutput?.inactive == output { return }
+        if state.currentOutput != original || !state.outputs.contains(output) { break }
+      }
+      routeError = "未确认输出切换，请检查当前输出。"
     }
 
     private func endRouting() {
