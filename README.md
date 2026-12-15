@@ -9,10 +9,10 @@ Sonique is an independent SwiftUI companion for LinkBuds Clip (WF-LC900) and WH-
 
 ## Use on Mac
 
-1. Pair each headset in Bluetooth settings. Launch Sonique and click the menu bar waveform. Use **检查蓝牙** if prompted and allow Bluetooth access.
-2. Click **连接** beside the desired headset. If it is already available, click **切换**. Click the current output name to choose speakers or another device. Changing the default can move playing audio. Apps with their own output settings may differ.
-3. Drag the slider to change the current output volume. The speaker button toggles mute where available. Changing outputs never copies the previous level.
-4. Wait for the headset read or choose **读取耳机音效**. Click a mode to request it. A checkmark means the last read verified that mode. Use the refresh arrow to read again, including after using a hardware button. The power icon quits Sonique.
+1. Click the waveform in the Mac menu bar. The large circles show audio outputs. Hover to see a name and action. A blue ring marks the current output. Click a different circle to change the Mac default. This can move playing audio. Apps with their own output settings may differ.
+2. The Clip and XM5 shortcuts come first. Pair them once in Bluetooth settings. A plus badge lets you check Bluetooth access or request a connection. If macOS asks for permission, allow it and click again if needed. Other outputs, such as built-in speakers, wired headphones and displays, remain available without a Sony headset.
+3. Drag the slider to change the current output volume. Hover for the percentage. The speaker button toggles mute where available. Changing outputs never copies the previous level.
+4. For Clip or XM5, use the smaller circles below the divider to change modes. A ring there marks the last verified mode. The refresh arrow checks the output and reads the headset again. The power icon quits Sonique.
 
 | Headset | Modes | Verification |
 | --- | --- | --- |

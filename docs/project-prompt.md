@@ -35,6 +35,7 @@ Original milestone · Build a native starter on each platform, implement read-on
 | A15 | Either paired headset on each host | Request it explicitly. Dismiss or change outputs | Only the observed output is current. No implicit takeover. Confirm each model independently | Routing tests, simulator and physical handoffs |
 | A16 | One supported current output | Adjust volume, then change it externally and switch routes | Follow system volume. Never replay a level on another output | Injected changes and physical comparison |
 | A17 | WH-1000XM5 is the only matching Mac output | Read, then select each other supported mode | Show only verified noise cancellation, ambient or off. Preserve ambient preferences. Clear on failure or route loss | [Read evidence](prototypes/2026-12-15-T-016-xm5-control.md), transaction tests and physical switching |
+| A18 | Mac with selectable speakers, wired headphones or a display, with and without the Sony devices | Open the menu, inspect hover and accessible names and choose another output | Show circular shortcuts with no duplicated Sony action. Only the observed current output is marked. Hide mode controls on ordinary outputs. Keep volume where available | [Routing tests](../Tests/RoutingTests.swift), [renderings](../Tests/RenderTests.swift) and Mac comparison |
 
 ## Stopping conditions and deferred items
 

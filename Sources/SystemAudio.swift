@@ -70,7 +70,8 @@
       let current = try number(system, kAudioHardwarePropertyDefaultOutputDevice)
       return try devices.prefix(Int(bytes) / stride).compactMap { id in
         let output = kAudioDevicePropertyScopeOutput
-        guard try size(id, address(kAudioDevicePropertyStreams, scope: output)) > 0,
+        let streamBytes = try size(id, address(kAudioDevicePropertyStreams, scope: output))
+        guard streamBytes > 0,
           try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
         else { return nil }
         let transport = try number(id, kAudioDevicePropertyTransportType)
@@ -79,10 +80,18 @@
           || transport == kAudioDeviceTransportTypeBluetoothLE
         let selectable =
           (try? number(id, kAudioDevicePropertyDeviceCanBeDefaultDevice, scope: output)) == 1
+        let name = try string(id, kAudioObjectPropertyName)
+        var terminal: UInt32?
+        if streamBytes == MemoryLayout<AudioStreamID>.size,
+          let stream = try? number(id, kAudioDevicePropertyStreams, scope: output)
+        {
+          terminal = try? number(stream, kAudioStreamPropertyTerminalType)
+        }
         return Output(
-          name: try string(id, kAudioObjectPropertyName), bluetooth: wireless,
+          name: name, bluetooth: wireless,
           current: id == current,
-          routeID: id, selectable: selectable)
+          routeID: id, selectable: selectable,
+          kind: OutputKind(transport: transport, terminal: terminal, name: name))
       }
     }
 

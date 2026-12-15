@@ -59,50 +59,58 @@
       ("menu-xm5-dark", .paired, nil), ("menu-xm5-options", .paired, nil),
       ("menu", .connected, .result(.voice)), ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
-      ("menu-outputs", .connected, nil), ("menu-partial", .connected, nil),
+      ("menu-outputs", .missing, nil), ("menu-partial", .connected, nil),
+      ("menu-many", .paired, nil), ("menu-fixed", .missing, nil),
       ("menu-denied", .denied, nil), ("menu-read", .connected, .readOnly(.standard)),
       ("menu-error", .connected, .failure("未能确认切换结果，请重新读取。")),
       ("menu-dark", .connected, .result(.background)), ("menu-loading", .connected, .loading),
     ]
-    var collapsedHeight: Int?
     for (name, link, mode) in cases {
       var state = ClipState()
+      let xm5 = name.hasPrefix("menu-xm5")
+      let fixed = name == "menu-fixed"
       var outputs = [
-        Output(name: "MacBook Pro 扬声器", bluetooth: false, current: mode == nil, routeID: 2)
+        Output(
+          name: "Mac mini Speakers", bluetooth: false, current: mode == nil && !xm5 && !fixed,
+          routeID: 2, kind: .builtIn),
+        Output(
+          name: "External Headphones", bluetooth: false, current: false, routeID: 3, kind: .wired),
+        Output(name: "Display", bluetooth: false, current: fixed, routeID: 4, kind: .display),
       ]
-      if mode != nil || name == "menu-select" || name == "menu-outputs" {
+      if mode != nil || name == "menu-select" {
         outputs.append(
           Output(name: "LinkBuds Clip", bluetooth: true, current: mode != nil, routeID: 1))
       }
-      if name.hasPrefix("menu-xm5") {
-        outputs = [Output(name: "WH-1000XM5", bluetooth: true, current: true, routeID: 7)]
+      if xm5 || name == "menu-select" {
+        outputs.append(Output(name: "WH-1000XM5", bluetooth: true, current: xm5, routeID: 7))
+      }
+      if name == "menu-many" || name == "menu-xm5-options" {
+        outputs.append(
+          Output(name: "USB", bluetooth: false, current: false, routeID: 8, kind: .usb))
+        outputs.append(
+          Output(name: "Receiver", bluetooth: false, current: false, routeID: 9, kind: .airPlay))
       }
       state.refresh { outputs }
       state.headset = mode ?? .idle
-      let xm5 = name.hasPrefix("menu-xm5")
-      if name == "menu-xm5-options" {
-        outputs.append(
-          Output(name: "MacBook Pro 扬声器", bluetooth: false, current: false, routeID: 2))
-        state.refresh { outputs }
-      }
+      let otherLink: ClipLink = link == .missing || link == .denied ? link : .paired
       let dark = name.hasSuffix("-dark")
       let menu = QuickPanel(
-        state: state, links: [.clip: link, .xm5: xm5 ? .connected : .paired],
+        state: state,
+        links: [.clip: link, .xm5: xm5 || name == "menu-select" ? .connected : otherLink],
         noise: name == "menu-xm5-error"
           ? .failure("未能确认切换结果，请重新读取。") : xm5 ? .result(.ambient) : .idle,
-        volume: OutputVolume(level: 0.42, muted: false),
+        volume: fixed ? nil : OutputVolume(level: 0.42, muted: false),
         progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
-        refresh: {}, read: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
-        connect: { _ in }, choose: { _ in }, quit: {},
-        expanded: name == "menu-outputs" || name == "menu-xm5-options")
+        refresh: {}, select: { _ in }, selectNoise: { _ in }, changeVolume: { _, _ in },
+        connect: { _ in }, choose: { _ in }, quit: {})
       let height = try render(
         menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
         name, width: 296, dark: dark)
-      if name == "menu-select" { collapsedHeight = height }
-      if name == "menu-outputs" {
-        // Two output rows replace one shortcut. Keeping the duplicate adds another full row.
-        let collapsed = try #require(collapsedHeight)
-        #expect((40...100).contains(height - collapsed))
+      if ["menu-outputs", "menu-select", "menu-connect"].contains(name) {
+        #expect(height <= 240)
+      }
+      if ["menu", "menu-xm5"].contains(name) {
+        #expect(height <= 360)
       }
     }
   }

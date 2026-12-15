@@ -1,4 +1,5 @@
 #if os(macOS)
+  import CoreAudio
   import Testing
   @testable import SoniqueKit
 
@@ -261,5 +262,71 @@
     routes = []
     mac.refresh()
     #expect(mac.volume == nil && writes == [1, 2, 2])
+  }
+
+  @Test func outputIconsFollowTransportWithoutGrantingHeadsetControl() {
+    let wired = OutputKind(
+      transport: kAudioDeviceTransportTypeBuiltIn,
+      terminal: kAudioStreamTerminalTypeHeadphones, name: "Jack")
+    let builtIn = OutputKind(
+      transport: kAudioDeviceTransportTypeBuiltIn,
+      terminal: kAudioStreamTerminalTypeSpeaker, name: "Mac mini Speakers")
+    let screen = OutputKind(
+      transport: kAudioDeviceTransportTypeHDMI, terminal: nil, name: "Display")
+    #expect(wired == .wired && builtIn == .builtIn && screen == .display)
+    #expect(
+      OutputKind(
+        transport: kAudioDeviceTransportTypeBuiltIn, terminal: nil,
+        name: "External Headphones") == .wired)
+    let jack = Output(name: "WH-1000XM5", bluetooth: false, current: false, routeID: 4, kind: wired)
+    #expect(jack.headphone == nil)
+    #expect(OutputButton.route(jack).symbol == wired.symbol)
+  }
+
+  @Test func outputButtonsMergeAvailableAndPairedModelsOnlyOnce() {
+    var state = ClipState()
+    var system = speaker
+    system.kind = .builtIn
+    let display = Output(
+      name: "Screen", bluetooth: false, current: false, routeID: 3, kind: .display)
+    let jack = Output(name: "Jack", bluetooth: false, current: false, routeID: 4, kind: .wired)
+    let hidden = Output(
+      name: "Helper", bluetooth: false, current: false, routeID: 5, selectable: false,
+      kind: .virtual)
+    let extras: [OutputButton] = [.route(system), .route(jack), .route(display)]
+    state.refresh { [display, hidden, system, jack] }
+    #expect(OutputButton.items(state, links: [.clip: .denied, .xm5: .denied]) == extras)
+    let links: [Headphone: ClipLink] = [.clip: .paired, .xm5: .paired]
+    #expect(
+      OutputButton.items(state, links: links) == [
+        .headset(.clip, .paired), .headset(.xm5, .paired),
+      ] + extras)
+    state.refresh { [display, hidden, system, jack, clipRoute] }
+    let items = OutputButton.items(state, links: links)
+    #expect(items == [.route(clipRoute), .headset(.xm5, .paired)] + extras)
+    #expect(Set(items.map(\.id)).count == 5)
+    #expect(Set(items.map(\.symbol)).count == 5)
+    state.refresh { throw ClipFailure.disconnected }
+    #expect(OutputButton.items(state, links: links).isEmpty)
+  }
+
+  @Test @MainActor func switchOrdinaryOutputsWithoutEitherHeadset() async {
+    let f = RouteFixture()
+    f.link = .missing
+    let display = Output(
+      name: "Screen", bluetooth: false, current: false, routeID: 3, kind: .display)
+    f.routes = [speaker, display]
+    let mac = f.controller()
+    mac.refresh()
+    f.onChoose = {
+      f.routes = [
+        Output(name: display.name, bluetooth: false, current: true, routeID: 3, kind: .display)
+      ]
+    }
+    mac.choose(display)
+    await mac.waitUntilIdle()
+    #expect(mac.state.currentOutput?.kind == .display && mac.routeError == nil)
+    #expect(f.selections == [3] && f.connections.isEmpty && f.modes.isEmpty)
+    #expect(mac.state.headset == .idle && mac.noise == .idle)
   }
 #endif

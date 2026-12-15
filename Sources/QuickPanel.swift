@@ -7,10 +7,10 @@
 
     func makeBody(configuration: Configuration) -> some View {
       configuration.label
-        .contentShape(Rectangle())
+        .contentShape(Circle())
         .background(
           Color.primary.opacity(configuration.isPressed ? 0.14 : hovering && enabled ? 0.08 : 0),
-          in: RoundedRectangle(cornerRadius: 8)
+          in: Circle()
         )
         .onHover { hovering = $0 }
     }
@@ -24,100 +24,82 @@
     let progress: String?
     let error: String?
     let refresh: () -> Void
-    let read: () -> Void
     let select: (Mode) -> Void
     let selectNoise: (NoiseMode) -> Void
     let changeVolume: (Output, VolumeAction) -> Void
     let connect: (Headphone) -> Void
     let choose: (Output) -> Void
     let quit: () -> Void
-    @State var expanded = false
 
     private var pending: Bool { state.headset.pending || noise.pending }
     private var locked: Bool { progress != nil || state.headset.changing || noise.changing }
 
-    private var shortcuts: [Headphone] {
-      guard state.detection != .checking, state.detection != .failed else { return [] }
-      return Headphone.allCases.filter { model in
-        model != state.currentOutput?.headphone
-          && !(expanded && state.outputs.contains { $0.headphone == model && state.canChoose($0) })
-      }
-    }
+    private var devices: [OutputButton] { OutputButton.items(state, links: links) }
 
     var body: some View {
-      VStack(alignment: .leading, spacing: 5) {
-        HStack(spacing: 2) {
-          Button {
-            expanded.toggle()
-          } label: {
-            HStack(spacing: 8) {
-              Image(systemName: symbol(state.currentOutput))
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.white).frame(width: 30, height: 30)
-                .background(
-                  state.currentOutput == nil ? Color.secondary : Color.accentColor, in: Circle())
-              Text(state.currentName ?? (state.detection == .checking ? "正在检查…" : "无音频输出"))
-                .font(.headline).lineLimit(1).truncationMode(.middle)
-              Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                .font(.caption.bold()).foregroundStyle(.secondary)
-              Spacer(minLength: 0)
-            }.padding(6)
-          }.help("更改 Mac 默认音频输出").disabled(locked || state.outputs.isEmpty)
+      VStack(spacing: 12) {
+        HStack(spacing: 6) {
+          volumeBar
           icon("arrow.clockwise", "刷新输出和模式", refresh).disabled(pending || locked)
           icon("power", "退出 Sonique", quit).disabled(pending || locked)
         }
-        if expanded {
-          if state.outputs.count > 4 { ScrollView { choices }.frame(height: 132) } else { choices }
-        }
-        if let output = state.currentOutput {
-          if let volume {
-            HStack(spacing: 6) {
-              let muted = volume.muted == true
-              icon(
-                muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                muted ? "取消静音" : "静音"
-              ) { changeVolume(output, .mute(!muted)) }
-              .disabled(volume.muted == nil)
-              Slider(
-                value: Binding(get: { volume.level }, set: { changeVolume(output, .level($0)) }),
-                in: 0...1
-              )
-              .controlSize(.small).tint(.accentColor).accessibilityLabel("输出音量")
-              Text(volume.level, format: .percent.precision(.fractionLength(0)))
-                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                .frame(width: 40, alignment: .trailing)
-            }.padding(.trailing, 8).disabled(progress != nil).id(output.routeID)
+        if !devices.isEmpty {
+          if devices.count > 10 {
+            ScrollView { outputs }.frame(height: 96)
           } else {
-            notice("请在输出设备上调节音量。")
+            outputs
           }
         }
         if let message = progress ?? error {
           notice(message)
         } else if state.detection == .failed {
           notice("无法读取音频输出，请刷新。")
-        } else if links.values.contains(.denied) {
-          notice("请在「系统设置 → 隐私与安全性 → 蓝牙」允许访问。")
+        } else if devices.isEmpty {
+          notice(state.detection == .checking ? "正在检查…" : "暂无可用输出，请刷新。")
         } else if state.currentOutput?.headphone != nil && state.currentHeadphone == nil {
           notice("检测到多副同型号耳机，请只连接一副。")
         }
         if let model = state.currentHeadphone, progress == nil {
           if links[model] == .connected || links[model] == .unchecked {
             if model == .clip {
-              modeList(state.headset, choices: Mode.allCases, symbol: { $0.symbol }, select: select)
+              modes(state.headset, choices: Mode.allCases, symbol: { $0.symbol }, select: select)
             } else {
-              modeList(
-                noise, choices: NoiseMode.allCases, symbol: { $0.symbol }, select: selectNoise)
+              modes(noise, choices: NoiseMode.allCases, symbol: { $0.symbol }, select: selectNoise)
             }
-          } else if links[model] != .denied {
+          } else if links[model] == .denied {
+            notice("请在「系统设置 → 隐私与安全性 → 蓝牙」允许访问。")
+          } else {
             notice("请在系统蓝牙设置中检查 " + model.shortName + "。")
           }
         }
-        if !shortcuts.isEmpty {
-          Divider().padding(.vertical, 2)
-          ForEach(shortcuts) { model in device(model).disabled(locked) }
-        }
       }
-      .buttonStyle(MenuPress()).padding(10).frame(width: 296)
+      .buttonStyle(MenuPress()).padding(14).frame(width: 296)
+    }
+
+    @ViewBuilder private var volumeBar: some View {
+      if let output = state.currentOutput, let volume {
+        let muted = volume.muted == true
+        HStack(spacing: 6) {
+          icon(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "取消静音" : "静音") {
+            changeVolume(output, .mute(!muted))
+          }.disabled(volume.muted == nil)
+          Slider(
+            value: Binding(get: { volume.level }, set: { changeVolume(output, .level($0)) }),
+            in: 0...1
+          )
+          .tint(.accentColor).accessibilityLabel("输出音量")
+          .help(
+            output.name + " · " + volume.level.formatted(.percent.precision(.fractionLength(0))))
+        }.disabled(progress != nil).id(output.routeID)
+      } else if let output = state.currentOutput {
+        Label("请在设备上调节音量", systemImage: "speaker.badge.exclamationmark")
+          .font(.callout).foregroundStyle(.secondary).frame(
+            maxWidth: .infinity, alignment: .leading
+          )
+          .help(output.name)
+      } else {
+        Spacer()
+      }
     }
 
     private func icon(_ name: String, _ label: String, _ action: @escaping () -> Void) -> some View
@@ -127,99 +109,98 @@
       }.help(label).accessibilityLabel(label)
     }
 
-    private func device(_ model: Headphone) -> some View {
-      let link = links[model] ?? .unchecked
-      let outputs = state.outputs.filter { $0.headphone == model }
-      return HStack(spacing: 9) {
-        Image(systemName: model.symbol).frame(width: 18).foregroundStyle(.secondary)
-        Text(model.rawValue).fontWeight(.medium)
-        Spacer()
-        if let output = outputs.first(where: state.canChoose) {
-          action("切换") {
-            expanded = false
-            choose(output)
+    private var outputs: some View {
+      let columns = min(5, devices.count)
+      return LazyVGrid(
+        columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns), spacing: 8
+      ) {
+        ForEach(devices) { item in
+          switch item {
+          case .route(let output):
+            let selected = output.current
+            let available = state.canChoose(output)
+            let name = output.name.isEmpty ? "未知输出" : output.name
+            let label = selected ? "当前输出 · " + name : available ? "切换至 " + name : name + " · 不可用"
+            circle(item.symbol, label, selected: selected, enabled: available) { choose(output) }
+          case .headset(let model, let link):
+            let action =
+              switch link {
+              case .paired: "连接 "
+              case .unchecked: "检查蓝牙 · "
+              case .connected: "蓝牙已连接，等待音频输出 · "
+              default: link.title + " · "
+              }
+            circle(
+              item.symbol, action + model.rawValue, selected: false,
+              enabled: link == .paired || link == .unchecked, connectable: true
+            ) { connect(model) }
           }
-        } else if outputs.isEmpty && (link == .paired || link == .unchecked) {
-          action(link == .unchecked ? "检查蓝牙" : "连接") { connect(model) }
-        } else {
-          Text(outputs.isEmpty ? link.title : "请检查输出").font(.caption).foregroundStyle(.secondary)
         }
-      }.padding(.horizontal, 9).frame(minHeight: 32)
-        .accessibilityElement(children: .contain)
+      }.disabled(locked).accessibilityElement(children: .contain).accessibilityLabel("声音输出")
     }
 
-    private func modeList<M: Hashable>(
+    private func circle(
+      _ symbol: String, _ label: String, selected: Bool, enabled: Bool,
+      connectable: Bool = false, compact: Bool = false, perform: @escaping () -> Void
+    ) -> some View {
+      let size: CGFloat = compact ? 32 : 40
+      return Button(action: perform) {
+        Image(systemName: symbol)
+          .font(.system(size: compact ? 15 : 18, weight: .medium))
+          .foregroundStyle(selected ? Color.white : Color.primary.opacity(enabled ? 0.82 : 0.32))
+          .frame(width: size, height: size)
+          .background(
+            selected ? Color.accentColor : Color.primary.opacity(compact ? 0.065 : 0.08),
+            in: Circle()
+          )
+          .overlay {
+            if selected {
+              Circle().strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1.5).padding(-3)
+            }
+          }
+          .overlay(alignment: .bottomTrailing) {
+            if connectable {
+              Image(systemName: enabled ? "plus.circle.fill" : "exclamationmark.circle.fill")
+                .font(.system(size: 15, weight: .medium))
+                .symbolRenderingMode(.palette).foregroundStyle(.white, .secondary)
+                .background(.background, in: Circle())
+            }
+          }
+      }.disabled(!enabled).help(label).accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .frame(height: size + 4)
+    }
+
+    private func modes<M: Hashable>(
       _ status: ModeRead<M>, choices: [M], symbol: @escaping (M) -> String,
       select: @escaping (M) -> Void
     ) -> some View {
-      VStack(alignment: .leading, spacing: 1) {
+      VStack(spacing: 6) {
         switch status {
-        case .idle, .failure:
-          if case .failure(let message) = status { notice(message) }
-          action(status.title, perform: read)
+        case .idle: notice("点刷新读取耳机模式。")
+        case .failure(let message): notice(message)
         case .readOnly: notice("当前固件仅支持读取。")
         case .result: EmptyView()
         default: notice(status.title)
         }
-        ForEach(choices, id: \.self) { mode in
-          let selected = status.confirmed == mode
-          row(
-            mode.rawValue, symbol: symbol(mode), selected: selected,
-            enabled: status.canChange && !selected
-          ) { select(mode) }
-        }
+        Divider().padding(.bottom, 4)
+        HStack(spacing: 0) {
+          ForEach(choices, id: \.self) { mode in
+            let selected = status.confirmed == mode
+            circle(
+              symbol(mode), mode.rawValue, selected: selected,
+              enabled: status.canChange && !selected, compact: true
+            ) { select(mode) }
+            .frame(maxWidth: .infinity)
+          }
+        }.padding(.horizontal, 4)
+          .accessibilityElement(children: .contain).accessibilityLabel("耳机模式")
       }
-    }
-
-    private func symbol(_ output: Output?) -> String {
-      if output?.matchesClip == true { return "earbuds" }
-      return output?.bluetooth == true ? "headphones" : "speaker.wave.2.fill"
-    }
-
-    private var choices: some View {
-      VStack(spacing: 1) {
-        ForEach(state.outputs, id: \.routeID) { output in
-          row(
-            output.name, symbol: symbol(output), selected: output.current,
-            enabled: state.canChoose(output)
-          ) {
-            expanded = false
-            choose(output)
-          }.help(output.name)
-        }
-      }.disabled(locked)
     }
 
     private func notice(_ text: String) -> some View {
       Text(text).font(.callout).foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true).padding(8)
-    }
-
-    private func row(
-      _ title: String, symbol: String, selected: Bool, enabled: Bool,
-      perform: @escaping () -> Void
-    ) -> some View {
-      Button(action: perform) {
-        HStack(spacing: 9) {
-          Image(systemName: symbol).frame(width: 18).accessibilityHidden(true)
-          Text(title).lineLimit(1).truncationMode(.middle)
-          Spacer()
-          if selected {
-            Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true)
-          }
-        }.padding(.horizontal, 10).frame(height: 32)
-          .foregroundStyle(selected ? Color.accentColor : enabled ? .primary : .secondary)
-          .background(
-            Color.accentColor.opacity(selected ? 0.11 : 0), in: RoundedRectangle(cornerRadius: 8))
-      }.disabled(!enabled).accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func action(_ title: String, perform: @escaping () -> Void) -> some View {
-      Button(action: perform) {
-        Text(title).fontWeight(.medium).foregroundStyle(Color.accentColor)
-          .padding(.horizontal, 10).frame(height: 26)
-          .background(Color.accentColor.opacity(0.1), in: Capsule())
-      }
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 
@@ -228,7 +209,7 @@
       switch self {
       case .cancelling: "waveform.slash"
       case .ambient: "ear"
-      case .off: "circle"
+      case .off: "minus.circle"
       }
     }
   }

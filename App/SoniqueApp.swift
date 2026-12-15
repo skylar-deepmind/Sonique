@@ -14,7 +14,7 @@ struct SoniqueApp: App {
           volume: controller.volume,
           progress: controller.routeProgress,
           error: controller.routeError ?? (controller.volumeError ? "无法调节音量，请检查系统声音设置。" : nil),
-          refresh: controller.refreshAndRead, read: controller.read,
+          refresh: controller.refreshAndRead,
           select: controller.select, selectNoise: controller.selectNoise,
           changeVolume: controller.changeVolume, connect: controller.connect,
           choose: controller.choose,

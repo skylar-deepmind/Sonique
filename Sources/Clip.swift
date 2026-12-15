@@ -16,6 +16,9 @@ struct Output: Equatable, Sendable {
   var routeID: UInt32? = nil
 
   var selectable = true
+  #if os(macOS)
+    var kind: OutputKind = .other
+  #endif
 
   var matchesClip: Bool { headphone == .clip }
 
