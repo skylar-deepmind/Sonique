@@ -8,16 +8,14 @@ struct SoniqueApp: App {
 
   var body: some Scene {
     #if os(macOS)
-      Window("Sonique", id: "main") {
-        MacPanel(controller: controller, menu: false)
-          .frame(minWidth: 330, minHeight: 380)
-      }
-      .defaultSize(width: 410, height: 700)
-      .windowResizability(.contentMinSize)
-
       MenuBarExtra("Sonique", systemImage: "waveform") {
-        MacPanel(controller: controller, menu: true)
-          .frame(width: 344)
+        QuickPanel(
+          state: controller.state, link: controller.link, progress: controller.routeProgress,
+          error: controller.routeError, refresh: controller.refreshAndRead, read: controller.read,
+          select: controller.select, connect: controller.connect, choose: controller.choose,
+          quit: { NSApp.terminate(nil) }
+        )
+        .onAppear { controller.present() }
       }
       .menuBarExtraStyle(.window)
     #else
@@ -26,49 +24,7 @@ struct SoniqueApp: App {
   }
 }
 
-#if os(macOS)
-  private struct MacPanel: View {
-    let controller: MacController
-    let menu: Bool
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.scenePhase) private var phase
-
-    private var outputControls: MacOutputControls {
-      MacOutputControls(
-        state: controller.state, link: controller.link,
-        progress: controller.routeProgress, error: controller.routeError,
-        connect: controller.connect, choose: controller.choose)
-    }
-
-    var body: some View {
-      Group {
-        if menu {
-          QuickPanel(
-            state: controller.state, refresh: controller.refresh, read: controller.read,
-            select: controller.select, mac: outputControls,
-            showWindow: {
-              NSApp.activate()
-              openWindow(id: "main")
-            }, quit: { NSApp.terminate(nil) })
-        } else {
-          GeometryReader { bounds in
-            ScrollView {
-              Panel(
-                state: controller.state, layout: bounds.size.width < 350 ? .list : .grid,
-                refresh: controller.refresh, select: controller.select, readMode: controller.read,
-                mac: outputControls
-              )
-              .frame(maxWidth: 520).frame(maxWidth: .infinity)
-            }.scrollBounceBehavior(.basedOnSize)
-          }
-        }
-      }
-      .background(Panel.backdrop.ignoresSafeArea())
-      .onAppear { controller.present() }
-      .onChange(of: phase) { _, new in if new == .active { controller.present() } }
-    }
-  }
-#else
+#if os(iOS)
   private struct PhonePanel: View {
     @State private var state = ClipState()
     @State private var details = PhoneReader()

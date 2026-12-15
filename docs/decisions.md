@@ -26,6 +26,10 @@
 - [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
 - [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.
 
+## T-014 · 2026-12-15
+
+- Q-003 · Confirmed Mac menu bar only. Keep iPhone behavior unchanged. This replaces the two Mac surfaces and provisional desktop grid in T-005 and T-011. [SCR-002](design/2026-12-13-T-001-clip.md#t-014--scr-002-mac-menu-only) keeps output and mode changes one click away. See [A7 and A11](project-prompt.md#acceptance-criteria).
+
 ## T-013 · 2026-12-14
 
 - Q-003 · The listener wants to request Clip from inside Sonique on iPhone without repeated Control Center navigation. This revises the T-011 iPhone entry point only. Keep the system picker and Settings fallback. Continue [T-012](progress.md#t-012-choose-the-iphone-output) independently.

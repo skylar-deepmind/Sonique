@@ -163,11 +163,16 @@
       if state.headset == .idle { readIfAuthorized() }
     }
 
+    func refreshAndRead() {
+      refresh()
+      read()
+    }
+
     func read() { start(nil) }
 
     func select(_ mode: Mode) {
       refresh()
-      guard state.headset.canChange, sample != nil else { return }
+      guard state.headset.canChange, state.headset.confirmed != mode, sample != nil else { return }
       start(mode)
     }
 

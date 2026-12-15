@@ -4,12 +4,18 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-013](#t-013-request-clip-from-sonique-on-iphone) Debug 18 is installed. The listener confirmed two consecutive one-tap returns from Mac with mode names on iPhone after an earlier failed read. [T-012](#t-012-choose-the-iphone-output) intermittent read reliability remains open.
-- **Confirmed next action** — Keep Debug 18 and the configured shortcut. No further device action authorized.
-- **Recommendations** — If a read fails in regular use, record the exact message and whether the output changed. Distinguish version silence, other messages and fifth-query timeout before changing recovery. At the next authorized trial, check Mac release alongside the phone and separately verify an ordinary mode change and refresh under A12. Confirm WH or WF before XM5 work.
-- **Blockers and decisions needed** — New trials need the listener. Preserve pairing and multipoint. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains open and deferred. Mixing and notification forwarding are out of scope.
-- **Resume here** — [Handoff](../Sources/PhoneHandoff.swift), [phone panel](../App/SoniqueApp.swift), [mode channel](../Sources/PhoneModeChannel.swift), [mode reader](../Sources/PhoneModeReader.swift) and [Mac controller](../Sources/MacController.swift).
-- **Verification** — [T-011](#t-011-quick-access-on-mac) passed A11 once. [T-009](#t-009-switch-and-verify-listening-modes-on-iphone) passed A10 twice with a tap prompt. Debug 16 passed one ordinary read then failed at version discovery after handoff. Builds 14 and 15 reached 4/7 separately. A6 gaps, A9 and A12 remain open. A13 has listener evidence for transfer and simulator evidence for failure. Concurrent Mac telemetry was unavailable.
+- **Current stage** — [T-014](#t-014-simplify-the-mac-menu) replaces the desktop window. iPhone Debug 18 and its shortcut remain unchanged.
+- **Confirmed next action** — T-015, add one Mac background music effect for WH-1000XM5. The listener requested local processing of playing audio to create distance.
+- **Recommendations** — Verify device-scoped processing and release before listening tests. Keep the menu switch separate from Clip commands.
+- **Blockers and decisions needed** — No further phone trials requested. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain open.
+- **Resume here** — [Menu](../Sources/QuickPanel.swift), [controller](../Sources/MacController.swift) and [outputs](../Sources/SystemAudio.swift).
+- **Verification** — A7 menu launch and injected reads passed. Prior A11 hardware evidence stands. A6, A9 and A12 gaps remain.
+
+## T-014 Simplify the Mac menu
+
+- Status **Completed**
+- 2026-12-15 · From 76fbe49, removed the standalone window and Dock entry. Replaced the grid with [menu rows](../Sources/QuickPanel.swift) and kept one controller. [Refresh regression](../Tests/RecoveryTests.swift) verifies one read per refresh and no command for the selected mode.
+- macOS 15.6.1, Xcode 26.3 · Launched Debug, verified the waveform and no ordinary window. Opening the panel showed the current host output. Reviewed light, dark, expanded, connection and error fixtures. Compared phone layouts with the previous revision. No mobile behavior change. No physical output or mode changes, VoiceOver or repeat of A11. `./scripts/check` passed with 91 routine tests, three optional hardware skips, lint, both Debug builds, the menu agent flag and staged documentation checks.
 
 ## T-013 Request Clip from Sonique on iPhone
 

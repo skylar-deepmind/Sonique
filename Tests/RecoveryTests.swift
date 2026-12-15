@@ -26,6 +26,18 @@
     }
   }
 
+  @Test @MainActor func menuRefreshReadsOnceAndIgnoresSelectedMode() async {
+    let fixture = Fixture()
+    let session = fixture.controller { _ in fixture.sample(.background) }
+    session.refreshAndRead()
+    await session.waitUntilIdle()
+    session.select(.background)
+    session.refreshAndRead()
+    await session.waitUntilIdle()
+    #expect(fixture.requests == [nil, nil])
+    #expect(session.state.headset == .result(.background))
+  }
+
   @Test @MainActor func oneAutomaticReadRetryAndNoWriteReplay() async {
     let fixture = Fixture()
     let session = fixture.controller { count in
