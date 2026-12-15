@@ -30,6 +30,37 @@
     }
   }
 
+  // Keep the registration alive on the main run loop. A notification is only a
+  // reason to resample, never evidence for selecting or controlling a device.
+  final class MacConnectionObserver {
+    private final class Listener: NSObject {
+      let refresh: @MainActor @Sendable () -> Void
+
+      init(_ refresh: @escaping @MainActor @Sendable () -> Void) {
+        self.refresh = refresh
+      }
+
+      @objc func connected(_ note: IOBluetoothUserNotification, _ device: IOBluetoothDevice) {
+        Task { @MainActor [refresh] in refresh() }
+      }
+    }
+
+    private let listener: Listener
+    private let registration: IOBluetoothUserNotification
+
+    @MainActor init?(_ refresh: @escaping @MainActor @Sendable () -> Void) {
+      guard CBManager.authorization == .allowedAlways else { return nil }
+      listener = Listener(refresh)
+      guard
+        let token = IOBluetoothDevice.register(
+          forConnectNotifications: listener, selector: #selector(Listener.connected(_:_:)))
+      else { return nil }
+      registration = token
+    }
+
+    deinit { registration.unregister() }
+  }
+
   @MainActor struct MacRouting {
     var link: (Headphone) -> ClipLink
     var connect: @MainActor (Headphone, ClipLink) async throws -> Void

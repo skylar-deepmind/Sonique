@@ -20,7 +20,7 @@ Sonique is an independent SwiftUI companion for LinkBuds Clip (WF-LC900) and WH-
 | LinkBuds Clip | 标准 (Standard), 背景音 (Background Music), 人声增强 (Voice Boost), 漏音抑制 (Sound Leakage Reduction) | Changes verified on firmware 2.0.3. Keeps background distance. |
 | WH-1000XM5 | 降噪 (Noise Cancellation), 环境声 (Ambient Sound), 均关闭 (both off) | [All three changes verified](docs/progress.md#t-016-native-headphone-controls) on firmware 2.5.1. Keeps ambient level and voice focus. |
 
-A renamed headset or multiple matches can prevent control. Other firmware stays read-only. After a timeout, read again before choosing another mode. If Clip is the current Mac output but still appears as paired after refresh, quit and reopen Sonique. Sonique never repeats a change automatically. If Bluetooth connects without an audio output, check Bluetooth and Sound in System Settings. Sonique does not pair devices, disconnect another host or automatically request a transfer. The OS and headphones can make their own routing choices.
+A renamed headset or multiple matches can prevent control. Other firmware stays read-only. After a timeout, read again before choosing another mode. If a headset becomes the current Mac output after a connection timeout, Sonique checks the Bluetooth link again and reads the mode once connected. Sonique never repeats a change automatically. If Bluetooth connects without an audio output, check Bluetooth and Sound in System Settings. Sonique does not pair devices, disconnect another host or automatically request a transfer. The OS and headphones can make their own routing choices.
 
 ## Use on iPhone
 

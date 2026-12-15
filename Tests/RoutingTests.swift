@@ -8,6 +8,7 @@
 
   @MainActor private final class RouteFixture {
     var link: ClipLink = .paired
+    var linkReads = 0
     var routes = [speaker]
     var connections: [ClipLink] = []
     var disconnections: [Output] = []
@@ -31,7 +32,10 @@
         },
         outputs: { self.routes },
         routing: MacRouting(
-          link: { _ in self.link },
+          link: { model in
+            if model == .clip { self.linkReads += 1 }
+            return self.link
+          },
           connect: {
             self.connections.append($1)
             try self.onConnect()
@@ -81,6 +85,63 @@
     #expect(mac.state.detection == .available)
     #expect(mac.state.currentName == speaker.name)
     #expect(f.selections.isEmpty && f.modes.isEmpty)
+  }
+
+  @Test @MainActor func delayedLinkAfterTimeoutReadsOnceWithoutReconnecting() async throws {
+    let f = RouteFixture()
+    f.onConnect = { throw ClipFailure.disconnected }
+    let mac = f.controller()
+    mac.refresh()
+    mac.connect()
+    await mac.waitUntilIdle()
+    #expect(mac.routeError != nil)
+    f.makeCurrent()
+    f.link = .paired
+    mac.refresh()
+    #expect(!mac.state.action(for: .clip, link: mac.link).enabled)
+    #expect(f.modes.isEmpty)
+    f.link = .connected
+    await mac.waitUntilIdle()
+    let clip = try #require(mac.state.currentOutput)
+    #expect(mac.state.action(for: .clip, link: mac.link) == .disconnect(clip))
+    #expect(mac.state.headset == .result(.voice))
+    #expect(mac.routeError == nil)
+    #expect(f.modes == [nil])
+    #expect(f.connections == [.paired] && f.selections.isEmpty && f.disconnections.isEmpty)
+  }
+
+  @Test @MainActor func delayedLinkNeverFollowsALostOrAmbiguousRoute() async {
+    for link in [ClipLink.paired, .denied, .multiple, .missing] {
+      let f = RouteFixture()
+      let mac = f.controller()
+      f.makeCurrent()
+      f.link = .paired
+      mac.refresh()
+      f.link = link
+      if link == .paired { f.routes = [speaker, clipRoute] }
+      await mac.waitUntilIdle()
+      #expect(mac.state.headset == .idle && f.modes.isEmpty)
+      #expect(f.connections.isEmpty && f.disconnections.isEmpty && f.selections.isEmpty)
+      #expect(mac.link == link)
+      if link == .paired { #expect(mac.state.currentOutput == speaker) }
+    }
+  }
+
+  @Test @MainActor func pairedRouteStopsCheckingUntilAnotherEvent() async {
+    let f = RouteFixture()
+    f.makeCurrent()
+    f.link = .paired
+    let mac = f.controller()
+    mac.refresh()
+    await mac.waitUntilIdle()
+    #expect(f.linkReads == 11)
+    #expect(mac.state.headset == .idle && f.modes.isEmpty)
+    #expect(f.connections.isEmpty && f.selections.isEmpty && f.disconnections.isEmpty)
+    f.link = .connected
+    mac.refresh()
+    mac.refresh()
+    await mac.waitUntilIdle()
+    #expect(f.modes == [nil] && mac.state.headset == .result(.voice))
   }
 
   @Test @MainActor func accessCheckOrAmbiguityCannotConnect() async {

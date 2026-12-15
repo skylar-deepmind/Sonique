@@ -29,6 +29,8 @@
     @ObservationIgnored private var routeTask: Task<Void, Never>?
     private var sample: Sample?
     private var generation = 0
+    @ObservationIgnored private var connectionObserver: MacConnectionObserver?
+    @ObservationIgnored private var linkCheck: Task<Void, Never>?
     private var monitoring = false
     private var authorizedRead = false
     private var lastSuccess: ContinuousClock.Instant?
@@ -78,6 +80,9 @@
     }
 
     func refresh() {
+      if monitoring, connectionObserver == nil {
+        connectionObserver = MacConnectionObserver { [weak self] in self?.refresh() }
+      }
       let before = state
       let oldLink = currentLink
       for model in Headphone.allCases { links[model] = routing.link(model) }
@@ -98,6 +103,20 @@
           || (state.currentHeadphone == .clip && before.routeIDs != state.routeIDs)
       else { return }
       invalidateMode()
+      linkCheck?.cancel()
+      // Core Audio can publish the current route before Bluetooth reports its link.
+      // Recheck briefly without repeating a connection, selection or mode write.
+      if currentLink == .paired, let output = state.currentOutput, output.routeID != nil {
+        linkCheck = Task { [weak self, interval = routing.interval] in
+          for _ in 0..<10 {
+            do { try await Task.sleep(for: interval) } catch { return }
+            guard let self, !Task.isCancelled, self.state.currentOutput == output,
+              self.currentLink == .paired
+            else { return }
+            self.refresh()
+          }
+        }
+      }
       if routeProgress == nil { readIfAuthorized() }
     }
 
@@ -374,6 +393,7 @@
 
     func waitUntilIdle() async {
       await routeTask?.value
+      await linkCheck?.value
       await operation?.value
     }
   }

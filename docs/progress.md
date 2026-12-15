@@ -4,16 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-016](#t-016-native-headphone-controls) Mac hardware checks passed for all seven modes, volume and normal routing. Clip recovery after a connection timeout remains open.
+- **Current stage** — [T-016](#t-016-native-headphone-controls) Mac routing, volume and seven native modes verified. Clip recovered after a connection timeout without relaunching Sonique.
 - **Confirmed next action** — None. No further hardware changes or iPhone installation scheduled.
-- **Recommendations** — First investigate why [Bluetooth link detection](../Sources/MacRouting.swift) stayed at paired after Clip became the current output. Then verify iPhone build 19 handoffs with permission.
-- **Blockers and decisions** — One stale Clip link required an app restart. No design decision pending. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Mac controller](../Sources/MacController.swift), [routing tests](../Tests/RoutingTests.swift), [iPhone setup](../README.md#use-on-iphone) and [A15–A18](project-prompt.md#acceptance-criteria).
-- **Verification** — Both headsets disconnected and reconnected, switched in both directions and retained separate volume levels. Physical iPhone handoffs, live animation and VoiceOver checks remain open along with A6, A9 and A12.
+- **Recommendations** — With permission, verify both iPhone build 19 handoffs next. The Mac checks do not establish iPhone behavior.
+- **Blockers and decisions** — No design decision pending. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [iPhone setup](../README.md#use-on-iphone), [Mac controller](../Sources/MacController.swift), [routing tests](../Tests/RoutingTests.swift) and [A15–A18](project-prompt.md#acceptance-criteria).
+- **Verification** — Mac timeout recovery passed one physical trial. Physical iPhone handoffs, live animation and VoiceOver checks remain open along with A6, A9 and A12.
 
 ## T-016 Native headphone controls
 
-- Status **Pending closeout** — Investigate Clip recovery after a timeout and verify iPhone handoffs.
+- Status **Pending closeout** — Verify iPhone handoffs with both models.
+- 2026-12-15 · From a7ab419, added [Bluetooth connection notifications](../Sources/MacRouting.swift) and [bounded rechecks](../Sources/MacController.swift) when a unique current headset still reports paired. The app rechecks the route and link for up to ten intervals of 200 ms. Neither path repeats a connection, selects an output or sends a mode change. Mode controls still require a verified read.
+- macOS 15.6.1 · Mac Debug timed out with Clip in its closed case. XM5 stayed current. After removal from the case, Clip became the default output. In the same app process, the menu showed Standard, three other available modes and an enabled disconnect action. An independent Clip read passed. Clicking disconnect returned to XM5 at the original volume. An independent read confirmed Noise Cancellation. No manual refresh or app restart during recovery. This trial did not isolate the cause of the earlier stale link.
+- Xcode 26.3 · Two new [routing tests](../Tests/RoutingTests.swift) failed on a7ab419 and passed after the fix. Added a third for the retry limit and later refresh. All 13 focused tests passed. `./scripts/check` passed lint, 107 routine tests, both Debug builds and staged checks. Four hardware tests were skipped by default. Ran both read-only model checks separately. Mode changes and stress testing were outside this trial. Mac Release built and both Mac signatures verified.
 - 2026-12-15 · Tested Mac Debug c54bd66 on macOS 15.6.1. Selected Ambient Sound, both off and Noise Cancellation in the menu on XM5 firmware 2.5.1. A [separate read](../Tests/XM5Tests.swift) confirmed each change. The [Clip transaction test](../Tests/TransactionTests.swift) confirmed Background Music, Voice Boost and Sound Leakage Reduction with unchanged background distance, then restored Standard and read it back independently.
 - After a Clip connection timeout, Core Audio later reported Clip as current. Two independent [Clip reads](../Tests/ProtocolTests.swift) succeeded, but the app still showed paired and disabled mode changes and disconnect. Reopening the menu, refreshing and reselecting the output did not resolve it. Restarting Sonique restored the controls. The cause is unknown.
 - Both menu icons disconnected and reconnected their respective headsets. With Clip absent, disconnecting XM5 returned to wired headphones. With both connected, switched from Clip to XM5 and back. Disconnecting Clip returned to XM5. The menu followed a volume decrease from the slider and a separate Core Audio change. Each route retained its own level. Restored the original XM5 output, volume and Noise Cancellation. No iPhone test or app code change.
