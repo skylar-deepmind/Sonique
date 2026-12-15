@@ -13,6 +13,8 @@
       throw XM5Audio.Failure.unavailable
     }
     music.update(output: 8)
+    #expect(tuning.current.scene == .natural)
+    tuning.select(.distant)
     tuning.adjust(\.distance, to: 99)
     tuning.adjust(\.level, to: -35)
     tuning.select(.cafe)
@@ -96,6 +98,34 @@
     #expect(rms() < quieter * 0.1)
   }
 
+  @Test(arguments: [44100.0, 48000.0])
+  func naturalPreservesStereoAndAddsOnlyDelayedSound(rate: Double) throws {
+    let response = try RoomResponse.simulated(rate: rate)
+    var mix = MusicScene.natural.initial
+    mix.level = 0
+    mix.distance = 0
+    let bypass = try MusicRoom(rate: rate, control: .init(initialState: mix), response: response)
+    let source = (0..<10000).map { Float(($0 * 13) % 65 - 32) / 32 }
+    let zeros = [Float](repeating: 0, count: 2 * MusicRoom.hop)
+    let reference = renderRoom(bypass, source + zeros, chunk: 257)
+    #expect(reference.elementsEqual(zeros + source))
+
+    var tap = [Float](repeating: 0, count: Int(rate * 2))
+    tap[0] = -0.75
+    tap[1] = 0.5
+    let natural = MusicScene.natural.initial
+    let room = try MusicRoom(rate: rate, control: .init(initialState: natural), response: response)
+    let audio = renderRoom(room, tap, chunk: 257)
+    let first = 2 * MusicRoom.hop
+    let scale = Float(pow(10, natural.level / 20))
+    #expect(audio[first] == tap[0] * scale)
+    #expect(audio[first + 1] == tap[1] * scale)
+    #expect(audio[(first + 2)..<(first * 2)].allSatisfy { $0 == 0 })
+    let tail = audio.dropFirst(first * 2).reduce(Float.zero) { $0 + $1 * $1 }
+    let direct = audio[first] * audio[first] + audio[first + 1] * audio[first + 1]
+    #expect(tail > 0 && tail < direct * 0.04)
+  }
+
   @Test func musicRoomHandlesRepeatedChangesAndSilence() throws {
     let control = MusicTuning.Control(initialState: MusicScene.distant.initial)
     let room = try MusicRoom(rate: 44100, control: control)
@@ -105,7 +135,7 @@
     for i in stride(from: 4, to: signal.count, by: 18) { signal[i] = -1 }
     var peak: Float = 0
     for i in 0..<18 {
-      var mix = MusicScene.allCases[i % 3].initial
+      var mix = MusicScene.allCases[i % MusicScene.allCases.count].initial
       mix.level = i.isMultiple(of: 2) ? 0 : -42
       mix.brightness = i.isMultiple(of: 2) ? 100 : 0
       control.withLock { [mix] in $0 = mix }

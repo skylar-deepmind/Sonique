@@ -28,6 +28,8 @@
 
 ## T-015 · 2026-12-15
 
+- Q-004 · The listener reported that adjusting the three modes could not recover the sound quality. [EXP-011](prototypes/2026-12-15-T-015-stereo-detail.md) supports a separate stereo path. **自然** prioritizes preserving detail. Its spatial effect remains unverified.
+
 - Q-004 · The listener wants multiple modes with independent adjustments. [ACT-011](design/2026-12-13-T-001-clip.md#t-015--act-011-background-music) retains the Mac switch. The three starting mixes, parameter ranges and per-mode persistence are implementation choices. [A14](project-prompt.md#acceptance-criteria) covers tuning and separation from activation.
 
 - Q-004 · The listener preferred F in [EXP-009](prototypes/2026-12-15-T-015-measured-rooms.md) but still found it too close. Prioritize music that stays far in the background. Keep the ceiling source as a separate listening goal. [EXP-010](prototypes/2026-12-15-T-015-background-distance.md) compares two quieter alternatives offline.

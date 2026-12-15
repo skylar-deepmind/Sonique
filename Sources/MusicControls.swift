@@ -26,11 +26,16 @@
             .accessibilityAddTraits(selected ? .isSelected : [])
           }
         }.padding(2).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
-        adjustment("距离", \.distance, help: "向右拉远，减弱直达声")
-        adjustment("明亮度", \.brightness, help: "向左更柔和，向右更明亮")
+        if tuning.current.scene == .natural {
+          adjustment("空间感", \.distance, help: "只调节反射声，拉到最左侧保留原声")
+        } else {
+          adjustment("距离", \.distance, help: "向右拉远，减弱直达声")
+          adjustment("明亮度", \.brightness, help: "向左更柔和，向右更明亮")
+        }
         adjustment("音量", \.level, range: -42...0, help: "只调节背景音，不改变系统音量")
         HStack {
-          Text("每个模式单独保存").font(.caption).foregroundStyle(.secondary)
+          Text(tuning.current.scene == .natural ? "空间感 0% 为原声" : "每个模式单独保存").font(.caption)
+            .foregroundStyle(.secondary)
           Spacer()
           Button {
             tuning.reset()

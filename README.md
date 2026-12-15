@@ -13,7 +13,9 @@ Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900) an
 
 Choose the Bluetooth **WH-1000XM5** as the Mac output and start playing music. Open the menu bar waveform and turn on **背景音**. Allow system audio access when macOS asks. The hourglass means Sonique is waiting for sound. If the switch returns to off, check the permission and retry while music plays.
 
-Click the sliders beside **背景音** to choose **咖啡馆** (more detail), **天花板** (more overhead cues) or **远景** (mostly reflections, selected initially). Move **距离** right for less direct sound, **明亮度** left for softer treble and **音量** left for more attenuation. Settings apply during playback. Each mode remembers its own values on this Mac. **重置** restores only the current mode. Editing while off never starts the effect.
+Click the sliders beside **背景音**. **自然** keeps the stereo recording and adds quiet reflections. Start with **空间感** at zero for the original at your chosen level, then raise it to add space. This is the default for new users. Existing mode choices are retained.
+
+**咖啡馆**, **天花板** and **远景** use the room response for the entire signal. Move **距离** right for less direct sound, **明亮度** left for softer treble and **音量** left for more attenuation. Settings apply during playback. Each mode remembers its own values on this Mac. **重置** restores only the current mode. Editing while off never starts the effect.
 
 Sonique uses a local stereo room response or generates one from two elevated rear speakers in the Mac headphone environment. See [room processing](docs/decisions/2026-12-13-T-001-routing.md#t-015--mac-background-music) for local file support. Perceived height and distance vary by listener. The effect applies to system sounds sent to that output, including other apps. It leaves the headset settings and system volume alone. Audio stays in memory and is never saved or uploaded. Turn it off to restore normal playback. Changing the default output or quitting stops the effect. Returning to XM5 leaves it off.
 

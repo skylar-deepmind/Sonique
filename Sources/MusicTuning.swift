@@ -4,10 +4,11 @@
   import os
 
   enum MusicScene: String, CaseIterable, Codable {
-    case cafe, ceiling, distant
+    case natural, cafe, ceiling, distant
 
     var title: String {
       switch self {
+      case .natural: "自然"
       case .cafe: "咖啡馆"
       case .ceiling: "天花板"
       case .distant: "远景"
@@ -16,6 +17,7 @@
 
     var initial: MusicMix {
       switch self {
+      case .natural: MusicMix(scene: self, distance: 60, brightness: 100, level: -22)
       case .cafe: MusicMix(scene: self, distance: 44, brightness: 83, level: -14)
       case .ceiling: MusicMix(scene: self, distance: 70, brightness: 58, level: -20)
       case .distant: MusicMix(scene: self, distance: 92, brightness: 32, level: -26)
@@ -53,7 +55,7 @@
       let preferences = data.flatMap { try? JSONDecoder().decode(Preferences.self, from: $0) }
       var values = [MusicScene: MusicMix]()
       for value in preferences?.mixes ?? [] where value.valid { values[value.scene] = value }
-      let scene = preferences?.selected ?? .distant
+      let scene = preferences?.selected ?? .natural
       let initial = values[scene] ?? scene.initial
       saved = values
       current = initial

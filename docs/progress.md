@@ -4,16 +4,17 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) adds adjustable background music to the Mac menu. The local Debug app is running with **远景** selected and processing off. iPhone Debug 18 is unchanged.
+- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) adds **自然** after the listener reported lost detail. The local Debug menu has it selected with processing off. No iPhone changes.
 - **Confirmed next action** — None. No new live trials authorized.
-- **Recommendations** — Listen with **远景** first. Adjust distance at fixed gain, then brightness and gain. Check **天花板** if the directional cue fades.
-- **Blockers and decisions needed** — No listening verdict on the new controls. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Controls](../Sources/MusicControls.swift), [room renderer](../Sources/MusicRoom.swift), [tuning tests](../Tests/MusicRoomTests.swift) and [A14](project-prompt.md#acceptance-criteria).
-- **Verification** — Offline processing and menu edits passed. Perception, real-time device stability and permission recovery remain open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
+- **Recommendations** — Compare the original, distant and natural excerpts at matched loudness first. Check direction separately if the recording retains enough detail.
+- **Blockers and decisions needed** — No listening verdict on **自然**. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Stereo detail](prototypes/2026-12-15-T-015-stereo-detail.md), [room renderer](../Sources/MusicRoom.swift), [tuning tests](../Tests/MusicRoomTests.swift) and [A14](project-prompt.md#acceptance-criteria).
+- **Verification** — Offline processing, stereo reference and menu inspection passed. Perception and live stability remain open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
 
 ## T-015 Background music on WH-1000XM5
 
 - Status **Completed**
+- 2026-12-15 · From 3db4fab, added the parallel stereo path in [EXP-011](prototypes/2026-12-15-T-015-stereo-detail.md). Verified the matched comparison at 44.1 kHz and the exact zero-space reference at 44.1 and 48 kHz in tests. Reviewed compact, expanded and dark fixtures. With WH-1000XM5 current, verified that the Mac Debug app restored the saved café selection, then selected **自然** while off. No tap or playback. Mac Release built and both Mac signatures verified. Xcode 26.3 · `./scripts/check` passed with 108 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · From 70b1bde, added [per-mode adjustments](design/2026-12-13-T-001-clip.md#t-015--act-011-background-music) and [partitioned convolution](decisions/2026-12-13-T-001-routing.md#t-015--mac-background-music) under Q-004. Verified duration, finite output and stereo rendering offline with the local response at 44.1 and 48 kHz. The original 44.1 kHz café passage measured −30.1, −37.1 and −42.9 LUFS at the three defaults. No listener or live playback claim.
 - Verified the Debug menu on macOS 15.6.1 with WH-1000XM5 current. Adjusted **天花板** distance from 70% to 80%, reopened, reset and returned to **远景** while off. Reviewed collapsed, expanded, dark and output picker fixtures. No tap or physical device changes. [Tests](../Tests/MusicRoomTests.swift) cover persistence, reset, live parameter changes, distance, stereo ordering, file checks, silence and peak bounds. Mac Release built and both Mac signatures verified. Xcode 26.3 · `./scripts/check` passed with 107 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · From f7e216a, [EXP-010](prototypes/2026-12-15-T-015-background-distance.md) reduced early arrivals and attacks in two quieter renders. Verified both comparisons at intended and matched levels. No playback, tap, headset or app changes. Xcode 26.3 · `./scripts/check` passed with 102 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.

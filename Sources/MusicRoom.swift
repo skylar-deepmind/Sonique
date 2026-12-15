@@ -67,6 +67,9 @@
     private var settings: MusicMix
     private var target: Mix
     private var current: Mix
+    // The unfiltered stereo signal waits exactly one convolution hop.
+    private var original = [SIMD2<Float>](repeating: .zero, count: hop)
+    private var transitionFrames = 0
     private var low = SIMD2<Float>.zero
     private var filtered = SIMD2<Float>.zero
     private var left = [SIMD4<Float>](repeating: .zero, count: size)
@@ -76,17 +79,25 @@
     private struct Mix {
       var gains: SIMD4<Float>
       var tone: Float
+      var dry: Float = 0
 
       init(_ mix: MusicMix, rate: Double) {
         let d = Float(mix.distance / 100)
+        let level = Float(pow(10, mix.level / 20))
         let direct = pow(1 - d, 2.5)
         let shape: SIMD4<Float>
         switch mix.scene {
+        case .natural:
+          // The recording supplies the direct sound. Add reflections only, with no room EQ
+          // or crossfeed on the original. Do not normalize away the amount control.
+          dry = level
+          gains = SIMD4(0, 0.45, 0.8, 0.38) * (level * 0.30 * d)
+          tone = 1
+          return
         case .cafe: shape = SIMD4(4 * direct, 2 * (1 - d), min(1, 2 * (1 - d)), 1)
         case .ceiling: shape = SIMD4(6 * direct, 1.1 * (1 - d), min(0.85, 2.5 * (1 - d)), 1)
         case .distant: shape = SIMD4(direct, 0.45 * (1 - d), 1 - d, 1)
         }
-        let level = Float(pow(10, mix.level / 20))
         gains = shape * (level * 0.75 / sqrt((shape * shape).sum()))
         let frequency = 900 * pow(20, mix.brightness / 100)
         tone = Float(1 - exp(-2 * Double.pi * frequency / rate))
@@ -167,26 +178,43 @@
       if let mix = control.withLockIfAvailable({ $0 }), mix != settings {
         settings = mix
         target = Mix(mix, rate: rate)
+        transitionFrames = Int(rate * 0.30)
       }
       for i in 0..<frames {
         let j = i * 2
+        let dry = original[offset]
         for channel in 0...1 {
           let value = input[j + channel]
-          paths[channel].history[head].split.realp[offset] =
-            value.isFinite ? min(1, max(-1, value)) : 0
+          let clean = value.isFinite ? min(1, max(-1, value)) : 0
+          paths[channel].history[head].split.realp[offset] = clean
+          original[offset][channel] = clean
         }
-        current.gains += (target.gains - current.gains) * smoothing
-        current.tone += (target.tone - current.tone) * smoothing
+        if transitionFrames > 0 {
+          current.gains += (target.gains - current.gains) * smoothing
+          current.tone += (target.tone - current.tone) * smoothing
+          current.dry += (target.dry - current.dry) * smoothing
+          transitionFrames -= 1
+          if transitionFrames == 0 { current = target }
+        }
         let sample = SIMD2(
           (left[offset] * current.gains).sum(), (right[offset] * current.gains).sum())
-        low += (sample - low) * current.tone
-        filtered += (low - filtered) * current.tone
-        guard filtered.x.isFinite && filtered.y.isFinite else { return false }
-        let peak = max(abs(filtered.x), abs(filtered.y))
-        let excess = max(0, peak - 0.8)
-        let gain: Float = peak > 0.8 ? (0.8 + 0.18 * excess / (0.18 + excess)) / peak : 1
-        output[j] = filtered.x * gain
-        output[j + 1] = filtered.y * gain
+        if current.tone == 1 {
+          low = sample
+          filtered = sample
+        } else {
+          low += (sample - low) * current.tone
+          filtered += (low - filtered) * current.tone
+        }
+        let combined = dry * current.dry + filtered
+        guard combined.x.isFinite && combined.y.isFinite else { return false }
+        let peak = max(abs(combined.x), abs(combined.y))
+        // Keep full-scale originals untouched. Apply the same peak gain to both ears.
+        let knee: Float = 0.8 + 0.2 * current.dry
+        let excess = max(0, peak - knee)
+        let margin = 0.9 * (1 - knee)
+        let gain: Float = peak > knee ? (knee + margin * excess / (margin + excess)) / peak : 1
+        output[j] = combined.x * gain
+        output[j + 1] = combined.y * gain
         offset += 1
         if offset == Self.hop {
           convolve()
