@@ -4,12 +4,17 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) closed the external far-field comparison. The listener rejected the result. SoundID no longer routes Mac audio. Sonique remains at d1d00cd. No iPhone changes.
-- **Confirmed next action** — None. No further live trials authorized.
-- **Recommendations** — Keep direct playback as the reference. Neither comparison met the listening goal.
-- **Blockers and decisions needed** — No further listening work scheduled. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Stereo detail](prototypes/2026-12-15-T-015-stereo-detail.md), [room renderer](../Sources/MusicRoom.swift) and [A14](project-prompt.md#acceptance-criteria).
-- **Verification** — Verified direct stereo and system sound routing after removal. A14 perception remains unmet and live stability remains open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
+- **Current stage** — [T-016](#t-016-native-headphone-controls) adds native controls for both headphones. Physical XM5 readback passed.
+- **Confirmed next action** — Connect the Mac and iPhone views to model-specific routing and output volume. Retire the Mac playback effect.
+- **Recommendations** — Check both hosts separately before claiming handoff reliability.
+- **Blockers and decisions needed** — No physical setting changes authorized. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Control evidence](prototypes/2026-12-15-T-016-xm5-control.md), [Mac controller](../Sources/MacController.swift) and [A15–A17](project-prompt.md#acceptance-criteria).
+- **Verification** — XM5 reads and simulated changes passed. Live switching, volume and handoffs remain open.
+
+## T-016 Native headphone controls
+
+- Status **In progress** — Integrate connection, volume and mode controls on the two hosts.
+- 2026-12-15 · From 33deb01, [EXP-012](prototypes/2026-12-15-T-016-xm5-control.md) confirmed the control variant. The [Mac reader](../Sources/MacClipReader.swift) independently verified ambient sound on WH-1000XM5 2.5.1 in 1.32 seconds on macOS 15.6.1. [Tests](../Tests/XM5Tests.swift) exercised all three target states, stale responses and unsupported inputs. No physical changes. Xcode 26.3 · `./scripts/check` passed with 110 routine tests, four optional skips, lint, both Debug builds and staged checks.
 
 ## T-015 Background music on WH-1000XM5
 

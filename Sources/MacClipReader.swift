@@ -29,13 +29,26 @@
     }
   }
 
+  protocol MacTransaction {
+    associatedtype Reading: Sendable
+    var start: MDRFrame { get }
+    var settling: Bool { get }
+    var timeout: ClipFailure { get }
+    var reading: Reading? { get }
+    mutating func verify() -> MDRFrame
+    mutating func receive(_ frame: MDRFrame) throws -> [MDRFrame]
+  }
+
+  extension ClipTransaction: MacTransaction {}
+
   @MainActor enum MacClipReader {
     // Do not reopen a channel while the previous RFCOMM close is still propagating.
     private static var reopenAfter = ContinuousClock.now
     private static var busy = false
 
-    struct Snapshot {
-      let reading: ClipReading
+    typealias Snapshot = Bound<ClipReading>
+    struct Bound<Reading: Sendable>: Sendable {
+      let reading: Reading
       // Swift hashes are process-local. Do not persist or report this binding.
       let binding: Int
     }
@@ -47,6 +60,23 @@
     static func exchange(changing target: Mode? = nil, from previous: Snapshot? = nil) async throws
       -> Snapshot
     {
+      try await run(
+        .clip, transaction: ClipTransaction(target: target),
+        requiredBinding: target == nil ? nil : previous?.binding, changing: target != nil)
+    }
+
+    static func noise(_ target: NoiseMode?, _ previous: Bound<XM5Reading>?) async throws -> Bound<
+      XM5Reading
+    > {
+      try await run(
+        .xm5, transaction: XM5Transaction(target: target, expected: previous?.reading),
+        requiredBinding: previous?.binding, changing: target != nil)
+    }
+
+    private static func run<T: MacTransaction>(
+      _ model: Headphone, transaction initial: T,
+      requiredBinding: Int?, changing: Bool
+    ) async throws -> Bound<T.Reading> {
       guard !busy else { throw ClipFailure.disconnected }
       busy = true
       defer { busy = false }
@@ -62,7 +92,8 @@
       }
       let devices = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
       let candidates = devices.filter {
-        $0.isConnected() && Output(name: $0.name ?? "", bluetooth: true, current: false).matchesClip
+        $0.isConnected()
+          && Output(name: $0.name ?? "", bluetooth: true, current: false).headphone == model
       }
       if CBManager.authorization == .denied { throw ClipFailure.permission }
       guard let device = candidates.first else { throw ClipFailure.disconnected }
@@ -71,7 +102,7 @@
         throw ClipFailure.disconnected
       }
       let binding = address.hashValue
-      if target != nil, previous?.binding != binding { throw ClipFailure.disconnected }
+      if changing, requiredBinding != binding { throw ClipFailure.disconnected }
       var id = UUID(uuidString: "956C7B26-D49A-4BA8-B03F-B17D393CB6E2")!.uuid
       let service = withUnsafeBytes(of: &id) { IOBluetoothSDPUUID(data: Data($0)) }
       var port: BluetoothRFCOMMChannelID = 0
@@ -104,7 +135,7 @@
       }
 
       var decoder = MDRFrame.Decoder()
-      var transaction = ClipTransaction(target: target)
+      var transaction = initial
       var delay: Task<Void, Error>?
       defer { delay?.cancel() }
       for await event in events.pipe.stream {
@@ -126,12 +157,12 @@
             if transaction.settling && delay == nil {
               // Continue acknowledging asynchronous notifications while the effect settles.
               delay = Task {
-                try await Task.sleep(for: .milliseconds(300))
+                try await Task.sleep(for: .milliseconds(model == .xm5 ? 500 : 300))
                 events.pipe.continuation.yield(.settled)
               }
             }
             if let reading = transaction.reading {
-              return Snapshot(reading: reading, binding: binding)
+              return Bound(reading: reading, binding: binding)
             }
           }
         }

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 
 xcrun swift-format lint --strict --recursive App Sources Tests Package.swift
 # Hardware tests require a separate, explicit invocation.
-unset SONIQUE_LIVE_READ SONIQUE_LIVE_SWITCH
+unset SONIQUE_LIVE_READ SONIQUE_LIVE_SWITCH SONIQUE_XM5_READ
 swift test
 xcodegen generate
 build_target() {

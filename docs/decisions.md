@@ -1,5 +1,10 @@
 # Decision index
 
+## T-016 · 2026-12-15
+
+- Q-001 and Q-003 · The listener now wants both Clip and WH-1000XM5 on Mac and iPhone, current output volume and minimal surfaces. This extends T-013 and T-014 while retaining explicit handoff and menu-only Mac access.
+- Q-002 and Q-004 · Native modes only. Keep the four Clip choices, including [firmware background music](https://www.sony.com/electronics/support/software/00377959). Add [noise cancellation, ambient sound and off](https://helpguide.sony.net/mdr/wh1000xm5/v1/en/contents/TP1000541015.html) on XM5 for Mac. This replaces all T-015 simulation and tuning requirements. [A15–A17](project-prompt.md#acceptance-criteria) supersede A14. See [EXP-012](prototypes/2026-12-15-T-016-xm5-control.md).
+
 ## T-001 · 2026-12-13
 
 - D-001 · Confirmed by the [opening brief](intent.md). Target macOS and iOS only. Prioritize recognition and easier sound adjustment. Revisit platform scope on user request.

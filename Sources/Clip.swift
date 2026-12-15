@@ -1,5 +1,14 @@
 import Foundation
 
+enum Headphone: String, CaseIterable, Identifiable, Sendable {
+  case clip = "LinkBuds Clip"
+  case xm5 = "WH-1000XM5"
+
+  var id: Self { self }
+  var shortName: String { self == .clip ? "Clip" : "XM5" }
+  var symbol: String { self == .clip ? "earbuds" : "headphones" }
+}
+
 struct Output: Equatable, Sendable {
   let name: String
   let bluetooth: Bool
@@ -8,11 +17,17 @@ struct Output: Equatable, Sendable {
 
   var selectable = true
 
-  var matchesClip: Bool {
-    guard bluetooth else { return false }
+  var matchesClip: Bool { headphone == .clip }
+
+  var headphone: Headphone? {
+    guard bluetooth else { return nil }
     let normalized = name.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(
       separator: " ")
-    return ["linkbuds clip", "wf-lc900"].contains(normalized)
+    switch normalized {
+    case "linkbuds clip", "wf-lc900": return .clip
+    case "wh-1000xm5": return .xm5
+    default: return nil
+    }
   }
 }
 

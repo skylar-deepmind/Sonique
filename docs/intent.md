@@ -2,7 +2,7 @@
 
 ## Users and outcomes
 
-The current [Mac priority](decisions.md#t-015--2026-12-15) is menu-only access and one local background music effect for WH-1000XM5. Keep Clip control independent. Leave iPhone unchanged.
+The [current priority](decisions.md#t-016--2026-12-15) is to connect either LinkBuds Clip or WH-1000XM5 on Mac and iPhone, adjust the current output volume and switch the selected headset’s native modes on Mac. Keep both interfaces minimal. Retire synthesized listening effects, including XM5 background music.
 
 The existing Clip priority under [Q-003](decisions.md#t-013--2026-12-14) is listening with both earbuds. Offer a single tap in Sonique on iPhone after initial setup. Let the listener choose Mac or iPhone on demand, see the actual output and adjust verified modes. Keep Sonique from automatically taking the connection back.
 
