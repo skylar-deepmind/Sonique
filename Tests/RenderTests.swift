@@ -64,7 +64,40 @@
     for (glyph, image) in MacGlyph.images {
       #expect(image.isValid)
       #expect(image.isTemplate == modes.contains(glyph))
+      if modes.contains(glyph) { #expect(glyph.image(for: .dark) === image) }
     }
+  }
+
+  @Test @MainActor func headsetFinishesFollowAppearance() throws {
+    func meanBrightness(_ image: NSImage) throws -> CGFloat {
+      let data = try #require(image.tiffRepresentation)
+      let bitmap = try #require(NSBitmapImageRep(data: data))
+      var samples: [CGFloat] = []
+      for y in stride(from: 0, to: bitmap.pixelsHigh, by: 5) {
+        for x in stride(from: 0, to: bitmap.pixelsWide, by: 5) {
+          if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+            color.alphaComponent > 0.9
+          {
+            samples.append(color.brightnessComponent)
+          }
+        }
+      }
+      try #require(!samples.isEmpty)
+      return samples.reduce(0, +) / CGFloat(samples.count)
+    }
+
+    var whites: [CGFloat] = []
+    for glyph in [MacGlyph.clip, .xm5] {
+      let graphite = try #require(glyph.image(for: .light))
+      let white = try #require(glyph.image(for: .dark))
+      #expect(graphite.size == white.size)
+      #expect(!white.isTemplate)
+      #expect(try meanBrightness(graphite) < 0.4)
+      let brightness = try meanBrightness(white)
+      #expect(brightness > 0.8)
+      whites.append(brightness)
+    }
+    #expect(abs(whites[0] - whites[1]) < 0.06)
   }
 
   @Test @MainActor func renderMenus() throws {
@@ -121,16 +154,15 @@
         refresh: {}, select: { _ in }, selectRoom: { _ in }, selectNoise: { _ in },
         changeVolume: { _, _ in },
         connect: { _ in }, choose: { _ in }, disconnect: { _ in }, quit: {})
-      let height = try render(
-        menu.background(dark ? Color(white: 0.18) : Color(white: 0.96)),
-        name, width: 244, dark: dark)
-      if name == "menu-room" {
+      let background = Color(white: dark ? 0.18 : 0.96)
+      let height = try render(menu.background(background), name, width: 244, dark: dark)
+      if name == "menu-room" || name == "menu-dark" {
         for room in BackgroundRoom.allCases {
           var gesture = RoomDrag(room)
           gesture.showing = true
           let dragHeight = try render(
-            menu.panel(drag: gesture).background(Color(white: 0.96)),
-            "menu-room-\(room.rawValue)", width: 244)
+            menu.panel(drag: gesture).background(background),
+            "\(name)-\(room.rawValue)", width: 244, dark: dark)
           #expect(dragHeight == height)
         }
       }

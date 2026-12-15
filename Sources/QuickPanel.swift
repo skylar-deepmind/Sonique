@@ -36,7 +36,6 @@
     @State private var drag: RoomDrag?
     @GestureState private var tracking = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
     @Namespace private var indicator
     private var pending: Bool { state.headset.pending || noise.pending }
     private var locked: Bool { progress != nil || state.headset.changing || noise.changing }
@@ -133,8 +132,6 @@
       } label: {
         let glyph: MacGlyph = model == .clip ? .clip : .xm5
         glyph.icon(model == .clip ? 29 : 27)
-          .brightness(scheme == .dark ? 0.15 : 0)
-          .shadow(color: scheme == .dark ? .white.opacity(0.52) : .clear, radius: 0.75)
           .opacity(action.enabled || busy ? 1 : 0.42)
           .phaseAnimator(busy && !reduceMotion ? [false, true] : [false]) { icon, pulse in
             icon.scaleEffect(pulse ? 0.94 : 1).opacity(pulse ? 0.48 : 1)
@@ -283,6 +280,7 @@
         }
         .onDisappear { drag = nil }
         .focusable()
+        .focusEffectDisabled()
         .onKeyPress(keys: [.leftArrow, .rightArrow, .space, .return]) { key in
           guard !tracking else { return .ignored }
           switch key.key {
