@@ -30,11 +30,11 @@ For one-tap requests, connect each headset once in Settings and tap **设置连�
 
 Tap **连接** beside the desired headset. Shortcuts may open briefly. Check **当前输出** on return. Cancelling or returning from Shortcuts alone cannot confirm a transfer. Playback can move when the request succeeds. Opening or refreshing Sonique never requests a transfer.
 
-The listener [confirmed two consecutive transfers from Mac](docs/progress.md#t-013-request-clip-from-sonique-on-iphone) with mode readback on build 18. A separate read failed on that build.
+On [Debug 19](docs/progress.md#t-016-native-headphone-controls), both shortcuts moved the requested headset from Mac to iPhone. A successful Clip transfer can still be followed by a failed mode read. The [earlier Clip trials](docs/progress.md#t-013-request-clip-from-sonique-on-iphone) also had mixed read results.
 
 iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app. In a [physical build 13 trial](docs/progress.md#t-012-choose-the-iphone-output), the picker opened without listing Clip while it was connected to Mac. After connection in Settings, Sonique showed Clip as the current output but received no data on its first mode read.
 
-With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
+With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. Treat it as unverified if it conflicts with other indicators. In one [physical test](docs/progress.md#t-016-native-headphone-controls), iPhone showed 0% and macOS reported 100% on a separate connection. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
 
 In local Debug builds, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. After a verified read on firmware 2.0.3, tap a different mode to change the headset. Other firmware stays read-only. Release omits the mode controls.
 

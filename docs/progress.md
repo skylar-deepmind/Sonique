@@ -4,16 +4,20 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-016](#t-016-native-headphone-controls) Mac routing, volume and seven native modes verified. Clip recovered after a connection timeout without relaunching Sonique.
-- **Confirmed next action** — None. No further hardware changes or iPhone installation scheduled.
-- **Recommendations** — With permission, verify both iPhone build 19 handoffs next. The Mac checks do not establish iPhone behavior.
-- **Blockers and decisions** — No design decision pending. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [iPhone setup](../README.md#use-on-iphone), [Mac controller](../Sources/MacController.swift), [routing tests](../Tests/RoutingTests.swift) and [A15–A18](project-prompt.md#acceptance-criteria).
-- **Verification** — Mac timeout recovery passed one physical trial. Physical iPhone handoffs, live animation and VoiceOver checks remain open along with A6, A9 and A12.
+- **Current stage** — [T-016](#t-016-native-headphone-controls) physical iPhone Debug 19 received both headsets from Mac. Clip mode reads remain intermittent and battery reports disagree.
+- **Confirmed next action** — None. No additional hardware trials scheduled.
+- **Recommendations** — First recheck XM5 availability and restore the Mac route. Then isolate [T-012](#t-012-choose-the-iphone-output) mode read failures after a successful handoff. Compare the [Clip battery reading](../Sources/PhoneReader.swift) with an independent reference before changing the display.
+- **Blockers and decisions** — XM5 was unavailable on the final two Mac attempts. The actual Clip charge is unknown. [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remains deferred.
+- **Resume here** — [iPhone setup](../README.md#use-on-iphone), [handoff](../Sources/PhoneHandoff.swift), [mode reader](../Sources/PhoneModeReader.swift) and [acceptance criteria](project-prompt.md#acceptance-criteria).
+- **Verification** — Both Mac and iPhone output changes observed. Physical disconnect during a mode write, right-only testing, live animation and VoiceOver remain open.
 
 ## T-016 Native headphone controls
 
-- Status **Pending closeout** — Verify iPhone handoffs with both models.
+- Status **Pending closeout** — Recheck XM5 availability, intermittent Clip reads and conflicting battery reports.
+- 2026-12-15 · From 76bb0c0, verified the signature, callback and accessory declaration, updated the physical iPhone from Debug 18 to 19 in place and verified the installed version. Clip setup persisted. Initially the iPhone speaker was current. Neither headset appeared in the output picker. Dismissing it left the route unchanged. Confirmed both Bluetooth pairings and enabled a new Sonique XM5 shortcut containing one Change Playback Destination action for WH-1000XM5.
+- In two Clip requests, the Mac released Clip and the iPhone reported Clip at 28%. The first mode read verified Standard. Following the second transfer and a test session restart, a read failed with no data even after reopening the service. The manual retry outcome was unobserved after a foreground change. Firmware was 2.0.3. The iPhone repeatedly showed 0% battery, including after refresh. A separate Mac connection reported 100% in the system Bluetooth inventory. Neither proves actual charge.
+- The first XM5 request removed XM5 from the Mac inventory. Another app was in front on iPhone. Returning to Sonique showed WH-1000XM5 at 12%. An earlier switch back to Mac succeeded. The last two Mac requests timed out with wired headphones still current. A repeat of the automatic iPhone return and restoration of the original routes remain unverified.
+- Xcode 26.3 · Five focused [handoff tests](../Tests/PhoneHandoffTests.swift) passed. `./scripts/check` passed lint, 107 routine tests and both Debug builds. Four optional hardware tests skipped by default. The read-only XM5 check passed separately. No app code, mode or volume changes.
 - 2026-12-15 · From a7ab419, added [Bluetooth connection notifications](../Sources/MacRouting.swift) and [bounded rechecks](../Sources/MacController.swift) when a unique current headset still reports paired. The app rechecks the route and link for up to ten intervals of 200 ms. Neither path repeats a connection, selects an output or sends a mode change. Mode controls still require a verified read.
 - macOS 15.6.1 · Mac Debug timed out with Clip in its closed case. XM5 stayed current. After removal from the case, Clip became the default output. In the same app process, the menu showed Standard, three other available modes and an enabled disconnect action. An independent Clip read passed. Clicking disconnect returned to XM5 at the original volume. An independent read confirmed Noise Cancellation. No manual refresh or app restart during recovery. This trial did not isolate the cause of the earlier stale link.
 - Xcode 26.3 · Two new [routing tests](../Tests/RoutingTests.swift) failed on a7ab419 and passed after the fix. Added a third for the retry limit and later refresh. All 13 focused tests passed. `./scripts/check` passed lint, 107 routine tests, both Debug builds and staged checks. Four hardware tests were skipped by default. Ran both read-only model checks separately. Mode changes and stress testing were outside this trial. Mac Release built and both Mac signatures verified.
