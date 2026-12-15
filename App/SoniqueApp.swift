@@ -13,7 +13,10 @@ struct SoniqueApp: App {
           state: controller.state, link: controller.link, progress: controller.routeProgress,
           error: controller.routeError, refresh: controller.refreshAndRead, read: controller.read,
           select: controller.select, connect: controller.connect, choose: controller.choose,
-          quit: { NSApp.terminate(nil) }
+          quit: {
+            controller.music.stop()
+            NSApp.terminate(nil)
+          }, music: controller.music.status, setMusic: controller.setBackgroundMusic
         )
         .onAppear { controller.present() }
       }

@@ -49,6 +49,7 @@
 
   @Test @MainActor func renderMenus() throws {
     let cases: [(String, ClipLink, HeadsetRead?)] = [
+      ("menu-xm5", .paired, nil), ("menu-xm5-on", .paired, nil), ("menu-xm5-error", .paired, nil),
       ("menu", .connected, .result(.voice)), ("menu-connect", .paired, nil),
       ("menu-select", .connected, nil), ("menu-wait", .paired, nil),
       ("menu-outputs", .connected, nil), ("menu-partial", .connected, nil),
@@ -65,12 +66,17 @@
         outputs.append(
           Output(name: "LinkBuds Clip", bluetooth: true, current: mode != nil, routeID: 1))
       }
+      if name.hasPrefix("menu-xm5") {
+        outputs = [Output(name: "WH-1000XM5", bluetooth: true, current: true, routeID: 7)]
+      }
       state.refresh { outputs }
       state.headset = mode ?? .idle
       let menu = QuickPanel(
         state: state, link: link, progress: name == "menu-wait" ? "正在连接 Clip…" : nil, error: nil,
         refresh: {}, read: {}, select: { _ in }, connect: {}, choose: { _ in }, quit: {},
-        expanded: name == "menu-outputs")
+        music: name == "menu-xm5-on"
+          ? .running : name == "menu-xm5-error" ? .failed(XM5Audio.Failure.silent.message) : .off,
+        setMusic: { _ in }, expanded: name == "menu-outputs")
       try render(
         menu.background(name == "menu-dark" ? Color(white: 0.18) : Color(white: 0.96)),
         name, width: 296, dark: name == "menu-dark")

@@ -1,13 +1,23 @@
 # Sonique
 
-Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900). It checks audio outputs locally and gives you four listening modes on one screen.
+Sonique is an independent SwiftUI companion for Sony LinkBuds Clip (WF-LC900) and WH-1000XM5. It checks audio outputs locally. Clip has four headset modes. On Mac, WH-1000XM5 has one experimental software effect.
 
 | Platform | Available now |
 | --- | --- |
-| macOS 14+ | Request a paired Clip connection and select a Mac output. Read and change modes on a verified Clip running firmware 2.0.3. |
+| macOS 14+ | Request a paired Clip connection and select a Mac output. Read and change modes on a verified Clip running firmware 2.0.3. Simulate background music on WH-1000XM5 from macOS 14.2. |
 | iOS 17+ | Show the current session output and offer the system picker or a configured shortcut. Read battery and firmware. Local Debug builds include experimental mode switching on Clip 2.0.3. Release keeps preview tiles. |
 
 ## Use on Mac
+
+### WH-1000XM5 background music
+
+Choose the Bluetooth **WH-1000XM5** as the Mac output and start playing music. Open the menu bar waveform and turn on **背景音**. Allow system audio access when macOS asks. The hourglass means Sonique is waiting for sound. If the switch returns to off, check the permission and retry while music plays.
+
+Sonique softens the direct sound and adds short room reflections on this Mac. The effect applies to system sounds sent to that output, including other apps. It leaves the headset settings and system volume alone. Audio stays in memory and is never saved or uploaded. Turn it off to restore normal playback. Changing the default output or quitting stops the effect. Returning to XM5 leaves it off.
+
+This experimental path requires a single matching stereo Bluetooth output at 44.1 or 48 kHz. A renamed headset, a call profile or a protected source may prevent processing. Changing the effect may briefly interrupt sound. See [the trial and limits](docs/progress.md#t-015-background-music-on-wh-1000xm5).
+
+### LinkBuds Clip
 
 1. Pair Clip in macOS Bluetooth settings once. Launch Sonique and click the waveform in the menu bar. If prompted, use **检查蓝牙** to allow access. Choose **连接 Clip** when disconnected.
 2. Check **声音输出**. If Clip appears but is not current, choose **切到 Clip**. Expand the output row to select speakers or another available device. This changes the Mac default media output and can move playing audio. Apps with their own output settings may differ.

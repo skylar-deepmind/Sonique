@@ -16,6 +16,29 @@
     }
   }
 
+  private struct MusicSwitch: ToggleStyle {
+    let pending: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+      Button {
+        configuration.isOn.toggle()
+      } label: {
+        HStack(spacing: 8) {
+          configuration.label
+          ZStack(alignment: pending ? .center : configuration.isOn ? .trailing : .leading) {
+            Capsule().fill(
+              configuration.isOn && !pending ? Color.accentColor : .secondary.opacity(0.45))
+            if pending {
+              Image(systemName: "hourglass").font(.caption)
+            } else {
+              Circle().fill(.white).padding(2).shadow(color: .black.opacity(0.14), radius: 1, y: 1)
+            }
+          }.frame(width: 34, height: 20).accessibilityHidden(true)
+        }.padding(8)
+      }
+    }
+  }
+
   struct QuickPanel: View {
     let state: ClipState
     let link: ClipLink
@@ -27,6 +50,8 @@
     let connect: () -> Void
     let choose: (Output) -> Void
     let quit: () -> Void
+    let music: BackgroundMusic.Status
+    let setMusic: @MainActor (Bool) -> Void
     @State var expanded = false
 
     private var hint: String? {
@@ -88,6 +113,9 @@
               choices
             }
           }
+          if state.xm5Output != nil {
+            musicControl
+          }
           if state.detection != .current && state.detection != .failed
             && state.detection != .checking && !(expanded && target != nil)
           {
@@ -123,6 +151,30 @@
         }.disabled(state.headset.pending || progress != nil)
       }
       .buttonStyle(MenuPress()).padding(10).frame(width: 296)
+    }
+
+    private var musicControl: some View {
+      let on = music == .running
+      let pending = music == .starting
+      return VStack(alignment: .leading, spacing: 0) {
+        Toggle(isOn: Binding(get: { on || pending }, set: { setMusic($0) })) {
+          HStack(spacing: 10) {
+            Image(systemName: "music.note").font(.system(size: 15, weight: .medium))
+              .frame(width: 32).foregroundStyle(on ? Color.accentColor : .secondary)
+              .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+              Text("背景音").fontWeight(.medium)
+              Text(pending ? "正在等待系统声音…" : "Mac 模拟 · 拉远音乐")
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+          }
+        }.toggleStyle(MusicSwitch(pending: pending))
+          .accessibilityLabel("背景音，Mac 模拟")
+          .accessibilityValue(pending ? "正在等待系统声音" : on ? "开" : "关")
+          .help("在 Mac 上处理发往耳机的系统声音，切换输出后自动关闭")
+        if case .failed(let message) = music { notice(message) }
+      }
     }
 
     private func symbol(_ output: Output?) -> String {

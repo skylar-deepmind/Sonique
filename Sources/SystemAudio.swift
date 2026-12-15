@@ -42,8 +42,10 @@
       return value
     }
 
-    private static func name(_ id: AudioObjectID) throws -> String {
-      var property = address(kAudioObjectPropertyName)
+    static func string(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector) throws
+      -> String
+    {
+      var property = address(selector)
       var value: Unmanaged<CFString>?
       var bytes = UInt32(MemoryLayout.size(ofValue: value))
       guard AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, &value) == noErr, let value
@@ -71,13 +73,19 @@
           try number(id, kAudioDevicePropertyDeviceIsAlive) != 0
         else { return nil }
         let transport = try number(id, kAudioDevicePropertyTransportType)
+        if transport == kAudioDeviceTransportTypeAggregate,
+          try string(id, kAudioDevicePropertyDeviceUID).hasPrefix(XM5Audio.privatePrefix)
+        {
+          return nil
+        }
         let wireless =
           transport == kAudioDeviceTransportTypeBluetooth
           || transport == kAudioDeviceTransportTypeBluetoothLE
         let selectable =
           (try? number(id, kAudioDevicePropertyDeviceCanBeDefaultDevice, scope: output)) == 1
         return Output(
-          name: try name(id), bluetooth: wireless, current: id == current,
+          name: try string(id, kAudioObjectPropertyName), bluetooth: wireless,
+          current: id == current,
           routeID: id, selectable: selectable)
       }
     }

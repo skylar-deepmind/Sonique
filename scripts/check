@@ -17,6 +17,7 @@ build_target() {
 build_target SoniqueMac "platform=macOS,arch=$(uname -m)" CODE_SIGN_IDENTITY=-
 mac_plist=.build/xcode/Build/Products/Debug/Sonique.app/Contents/Info.plist
 plutil -extract LSUIElement raw -o - "$mac_plist" | grep -Fxq true
+plutil -extract NSAudioCaptureUsageDescription raw -o - "$mac_plist" | grep -q WH-1000XM5
 build_target SoniquePhone 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 phone_plist=.build/xcode/Build/Products/Debug-iphonesimulator/Sonique.app/Info.plist
 plutil -extract UISupportedExternalAccessoryProtocols.0 raw -o - "$phone_plist" | grep -Fxq 'jp.co.sony.songpal.mdr.link2'

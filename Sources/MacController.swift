@@ -7,6 +7,7 @@
     typealias Sample = MacClipReader.Snapshot
     typealias Exchange = @MainActor (Mode?, Sample?) async throws -> Sample
 
+    let music: BackgroundMusic
     private(set) var state = ClipState()
     private(set) var link: ClipLink = .unchecked
     private(set) var routeProgress: String?
@@ -25,12 +26,14 @@
     private let outputs: () throws -> [Output]
 
     init(
+      music: BackgroundMusic = BackgroundMusic(),
       outputs: @escaping () throws -> [Output] = SystemAudio.read,
       routing: MacRouting = .system,
       authorized: @escaping () -> Bool = { CBManager.authorization == .allowedAlways },
       backoff: Duration = .milliseconds(650),
       exchange: @escaping Exchange = MacClipReader.exchange
     ) {
+      self.music = music
       self.outputs = outputs
       self.routing = routing
       self.authorized = authorized
@@ -64,6 +67,7 @@
       let oldLink = link
       link = routing.link()
       state.refresh(using: outputs)
+      music.update(output: state.xm5Output)
       if before.outputs != state.outputs || oldLink != link { routeError = nil }
       guard
         before.detection != state.detection || before.routeIDs != state.routeIDs
@@ -131,6 +135,7 @@
       // A slow automatic mode read must not prevent leaving Clip.
       invalidateMode()
       routeError = nil
+      music.stop()
       routeProgress = "正在切换输出…"
       do {
         try routing.select(id)
@@ -161,6 +166,17 @@
       routeProgress = nil
       routeTask = nil
       if state.headset == .idle { readIfAuthorized() }
+    }
+
+    func setBackgroundMusic(_ enabled: Bool) {
+      guard enabled else {
+        music.stop()
+        return
+      }
+      let expected = state.xm5Output
+      refresh()
+      guard let expected, expected == state.xm5Output, routeProgress == nil else { return }
+      music.enable()
     }
 
     func refreshAndRead() {

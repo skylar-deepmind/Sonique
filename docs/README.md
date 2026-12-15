@@ -14,3 +14,4 @@
 - [iPhone accessory session](prototypes/2026-12-13-T-006-iphone-accessory.md) records right-only readback, notification timing and the limits of the single-host comparison.
 - [iPhone stream readiness](prototypes/2026-12-13-T-006-stream-readiness.md) compares public client behavior and tests the order of the first read and stream opening.
 - [Two-ear response comparison](prototypes/2026-12-13-T-009-two-ear-response.md) separates startup timing, unsolicited mode notifications and verified readback.
+- [WH-1000XM5 output](prototypes/2026-12-15-T-015-xm5-output.md) checks stereo output isolation and process lookup for the Mac effect.

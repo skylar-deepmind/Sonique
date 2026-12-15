@@ -4,12 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-014](#t-014-simplify-the-mac-menu) replaces the desktop window. iPhone Debug 18 and its shortcut remain unchanged.
-- **Confirmed next action** — T-015, add one Mac background music effect for WH-1000XM5. The listener requested local processing of playing audio to create distance.
-- **Recommendations** — Verify device-scoped processing and release before listening tests. Keep the menu switch separate from Clip commands.
-- **Blockers and decisions needed** — No further phone trials requested. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain open.
-- **Resume here** — [Menu](../Sources/QuickPanel.swift), [controller](../Sources/MacController.swift) and [outputs](../Sources/SystemAudio.swift).
-- **Verification** — A7 menu launch and injected reads passed. Prior A11 hardware evidence stands. A6, A9 and A12 gaps remain.
+- **Current stage** — [T-014](#t-014-simplify-the-mac-menu) and [T-015](#t-015-background-music-on-wh-1000xm5) are implemented on Mac. The local background effect is off after one authorized trial. iPhone Debug 18 and the shortcut are unchanged.
+- **Confirmed next action** — None. No further device trials authorized.
+- **Recommendations** — First collect perceived distance and playback continuity from the listener before adjusting the effect. Separately verify route loss and silent startup on hardware if authorized.
+- **Blockers and decisions needed** — No tuning preference yet. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Menu](../Sources/QuickPanel.swift), [session and effect](../Sources/BackgroundMusic.swift), [audio pipeline](../Sources/XM5Audio.swift) and [tests](../Tests/BackgroundMusicTests.swift).
+- **Verification** — A7 launch and refresh checks passed. A14 has one start and stop on WH-1000XM5 and synthetic audio and failure tests. Listening quality remains unconfirmed. Prior A11 results stand. A6, A9 and A12 gaps remain.
+
+## T-015 Background music on WH-1000XM5
+
+- Status **Completed**
+- 2026-12-15 · From cc17cd9, followed [Q-004](decisions.md#t-015--2026-12-15) and the [output check](prototypes/2026-12-15-T-015-xm5-output.md). Added one Mac-only effect with a private device tap, filtered direct sound and short stereo reflections. No Clip commands or mobile changes.
+- macOS 15.6.1, Xcode 26.3 · In one authorized Debug trial, the waveform panel identified WH-1000XM5 as current. Activated the switch once. It remained on at successive checks. Core Audio applied and removed the output mute about 13 seconds apart. The private audio loop stopped with code zero. Verified the switch off and the same default output afterward. No second activation. No audio saved. This verifies start and stop only. Perceived distance, stability, permission denial and physical route loss remain unverified under [A14](project-prompt.md#acceptance-criteria).
+- [Nine focused tests](../Tests/BackgroundMusicTests.swift) passed for identity and transport, duplicate and stale requests, cancellation, callback loss, unsupported formats, silence, peak bounds and impulse decay at 44.1 and 48 kHz. Reviewed off, on and error fixtures. Mac Release built and both Mac signatures verified locally. `./scripts/check` passed with 100 routine tests, three optional Clip hardware skips, lint, both Debug builds, Mac capture usage text and staged documentation checks.
 
 ## T-014 Simplify the Mac menu
 
