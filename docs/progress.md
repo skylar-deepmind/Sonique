@@ -4,16 +4,17 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) now aims for the elevated or rear sound the listener described on Clip. The updated Mac menu is running with processing off. iPhone Debug 18 is unchanged.
-- **Confirmed next action** — None. The previous device trial covered 8a09d9c only.
-- **Recommendations** — Compare the loudness-matched excerpt on headphones with processing off. Check perceived direction before changing room or position. Test continuous playback, output loss and silence separately if authorized.
-- **Blockers and decisions needed** — Perception and live stability of the revised renderer remain unknown. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Spatial rendering](../Sources/SpatialMusic.swift), [tap](../Sources/XM5Audio.swift), [directional tests](../Tests/SpatialMusicTests.swift) and [experiment](prototypes/2026-12-15-T-015-spatial-rendering.md).
-- **Verification** — A14 signal and lifecycle tests passed. Only the earlier renderer has physical start and stop evidence. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
+- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) 65b7bc9 still sounds too close to the listener. Three new room simulations are available for local comparison. The installed app and iPhone Debug 18 are unchanged.
+- **Confirmed next action** — None. No new live trials authorized.
+- **Recommendations** — Compare B first for overhead distance, then A for clarity and C for a farther source. Check whether the apparent source moves away or just sounds wetter. Use listener feedback before changing the single switch.
+- **Blockers and decisions needed** — No preferred scene yet. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Distance comparison](prototypes/2026-12-15-T-015-distance.md), [current renderer](../Sources/SpatialMusic.swift) and [tests](../Tests/SpatialMusicTests.swift).
+- **Verification** — Four matched excerpts passed offline checks. A14 listening and live stability remain open. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
 
 ## T-015 Background music on WH-1000XM5
 
 - Status **Completed**
+- 2026-12-15 · From 65b7bc9, the listener reported insufficient distance. [EXP-008](prototypes/2026-12-15-T-015-distance.md) produced three offline alternatives and a control. Verified 44 seconds of stereo at 44.1 kHz, four matching loudness measurements and progressively lower direct energy relative to reflections. No change to app behavior, output or headset. Perception remains untested. Xcode 26.3 · `./scripts/check` passed with 102 routine tests, three optional hardware skips, lint, both Debug builds and staged documentation checks.
 - 2026-12-15 · The listener found 8a09d9c unlike the apparent ceiling or rear source on Clip. Following [EXP-007](prototypes/2026-12-15-T-015-spatial-rendering.md), replaced the short delays with [two elevated rear speakers](../Sources/SpatialMusic.swift) and a shared room. Kept the one switch, capture scope and route handling. No additional live activation.
 - [Peak timing regression](../Tests/SpatialMusicTests.swift) failed for both channels at both rates on 8a09d9c and passed after the change. Verified bounded output, decay and centered input across 257 and 4,096 frame callbacks. Produced a local stereo comparison from an original synthetic passage with both renders at −20 LUFS. The second starts at 11 seconds. No listening claim.
 - macOS 15.6.1, Xcode 26.3 · Eleven focused tests passed. `./scripts/check` passed with 102 routine tests, three optional Clip hardware skips, lint, both Debug builds and staged documentation checks. Mac Release built and both Mac signatures verified locally. Relaunched Debug and verified WH-1000XM5 with the switch off.
