@@ -29,6 +29,7 @@
 ## T-015 · 2026-12-15
 
 - Q-001 and Q-003 · Extend the Clip-first milestone on Mac to the observed WH-1000XM5. This replaces the XM5 deferral under T-011. Keep T-012 and right-only trials deferred.
+- Q-004 · The listener described a ceiling or rear source on Clip and found 8a09d9c perceptually different. Target an elevated rear image under [A14](project-prompt.md#acceptance-criteria). The two virtual speakers are an implementation choice. Perceived direction needs listener confirmation.
 - Q-004 · Confirmed by the listener. Simulate music playing farther away on Mac. No ambient passthrough, extra sound source or XM5 firmware commands. One temporary trial was authorized with user-managed system permission and shutdown afterward. See [ACT-011](design/2026-12-13-T-001-clip.md#t-015--act-011-background-music) and [ADR-001](decisions/2026-12-13-T-001-routing.md#t-015--mac-background-music).
 
 ## T-014 · 2026-12-15

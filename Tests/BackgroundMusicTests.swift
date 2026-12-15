@@ -24,41 +24,9 @@
     }
   }
 
-  @Test(arguments: [44100.0, 48000.0])
-  func impulseIsSofterAndReflectionsDecay(rate: Double) {
-    var room = RoomEffect(rate: rate)
-    let first = room.process(1, 0)
-    #expect(first.0 > first.1 && first.1 > 0 && first.0 < 0.25)
-    var early: Float = 0
-    var late: Float = 0
-    for frame in 1...Int(rate) {
-      let (l, r) = room.process(0, 0)
-      if frame > Int(rate * 0.01) && frame < Int(rate * 0.05) {
-        early = max(early, abs(l), abs(r))
-      }
-      if frame > Int(rate * 0.9) { late = max(late, abs(l), abs(r)) }
-    }
-    #expect(early > 0.02 && early < first.0)
-    #expect(late < 0.00001)
-  }
-
-  @Test func fullScaleAndInvalidSamplesRemainBounded() {
-    var room = RoomEffect(rate: 44100)
-    var peak: Float = 0
-    for i in 0..<44100 {
-      let (l, r) = room.process(i == 0 ? .nan : 1, i == 4 ? .infinity : -1)
-      guard l.isFinite, r.isFinite else {
-        Issue.record("Non-finite audio")
-        return
-      }
-      peak = max(peak, abs(l), abs(r))
-    }
-    #expect(peak < 1 && peak > 0.1)
-  }
-
-  @Test func callbackRejectsInvalidBuffersAndDistinguishesSilence() {
-    let render = XM5Audio.Render(rate: 44100)
-    var samples: [Float] = [0, 0, 0, 0]
+  @Test func callbackRejectsInvalidBuffersAndDistinguishesSilence() throws {
+    let render = try XM5Audio.Render(rate: 44100)
+    var samples = [Float](repeating: 0, count: 512)
     var output = samples
     func run(_ channels: UInt32) {
       samples.withUnsafeMutableBytes { src in
@@ -80,7 +48,7 @@
     samples[0] = 1
     run(2)
     #expect(render.status.withLock { $0.audible && !$0.invalid })
-    #expect(output[0] > 0 && output[0] < 1 && output[1] > 0)
+    #expect(output.contains { abs($0) > 0.01 })
     run(1)
     #expect(render.status.withLock { $0.invalid })
   }

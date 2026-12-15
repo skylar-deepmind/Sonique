@@ -4,16 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-014](#t-014-simplify-the-mac-menu) and [T-015](#t-015-background-music-on-wh-1000xm5) are implemented on Mac. The local background effect is off after one authorized trial. iPhone Debug 18 and the shortcut are unchanged.
-- **Confirmed next action** — None. No further device trials authorized.
-- **Recommendations** — First collect perceived distance and playback continuity from the listener before adjusting the effect. Separately verify route loss and silent startup on hardware if authorized.
-- **Blockers and decisions needed** — No tuning preference yet. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
-- **Resume here** — [Menu](../Sources/QuickPanel.swift), [session and effect](../Sources/BackgroundMusic.swift), [audio pipeline](../Sources/XM5Audio.swift) and [tests](../Tests/BackgroundMusicTests.swift).
-- **Verification** — A7 launch and refresh checks passed. A14 has one start and stop on WH-1000XM5 and synthetic audio and failure tests. Listening quality remains unconfirmed. Prior A11 results stand. A6, A9 and A12 gaps remain.
+- **Current stage** — [T-015](#t-015-background-music-on-wh-1000xm5) now aims for the elevated or rear sound the listener described on Clip. The updated Mac menu is running with processing off. iPhone Debug 18 is unchanged.
+- **Confirmed next action** — None. The previous device trial covered 8a09d9c only.
+- **Recommendations** — Compare the loudness-matched excerpt on headphones with processing off. Check perceived direction before changing room or position. Test continuous playback, output loss and silence separately if authorized.
+- **Blockers and decisions needed** — Perception and live stability of the revised renderer remain unknown. [T-012](#t-012-choose-the-iphone-output) intermittent reads and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only A9 remain deferred.
+- **Resume here** — [Spatial rendering](../Sources/SpatialMusic.swift), [tap](../Sources/XM5Audio.swift), [directional tests](../Tests/SpatialMusicTests.swift) and [experiment](prototypes/2026-12-15-T-015-spatial-rendering.md).
+- **Verification** — A14 signal and lifecycle tests passed. Only the earlier renderer has physical start and stop evidence. A7 and prior A11 results stand. A6, A9 and A12 gaps remain.
 
 ## T-015 Background music on WH-1000XM5
 
 - Status **Completed**
+- 2026-12-15 · The listener found 8a09d9c unlike the apparent ceiling or rear source on Clip. Following [EXP-007](prototypes/2026-12-15-T-015-spatial-rendering.md), replaced the short delays with [two elevated rear speakers](../Sources/SpatialMusic.swift) and a shared room. Kept the one switch, capture scope and route handling. No additional live activation.
+- [Peak timing regression](../Tests/SpatialMusicTests.swift) failed for both channels at both rates on 8a09d9c and passed after the change. Verified bounded output, decay and centered input across 257 and 4,096 frame callbacks. Produced a local stereo comparison from an original synthetic passage with both renders at −20 LUFS. The second starts at 11 seconds. No listening claim.
+- macOS 15.6.1, Xcode 26.3 · Eleven focused tests passed. `./scripts/check` passed with 102 routine tests, three optional Clip hardware skips, lint, both Debug builds and staged documentation checks. Mac Release built and both Mac signatures verified locally. Relaunched Debug and verified WH-1000XM5 with the switch off.
 - 2026-12-15 · From cc17cd9, followed [Q-004](decisions.md#t-015--2026-12-15) and the [output check](prototypes/2026-12-15-T-015-xm5-output.md). Added one Mac-only effect with a private device tap, filtered direct sound and short stereo reflections. No Clip commands or mobile changes.
 - macOS 15.6.1, Xcode 26.3 · In one authorized Debug trial, the waveform panel identified WH-1000XM5 as current. Activated the switch once. It remained on at successive checks. Core Audio applied and removed the output mute about 13 seconds apart. The private audio loop stopped with code zero. Verified the switch off and the same default output afterward. No second activation. No audio saved. This verifies start and stop only. Perceived distance, stability, permission denial and physical route loss remain unverified under [A14](project-prompt.md#acceptance-criteria).
 - [Nine focused tests](../Tests/BackgroundMusicTests.swift) passed for identity and transport, duplicate and stale requests, cancellation, callback loss, unsupported formats, silence, peak bounds and impulse decay at 44.1 and 48 kHz. Reviewed off, on and error fixtures. Mac Release built and both Mac signatures verified locally. `./scripts/check` passed with 100 routine tests, three optional Clip hardware skips, lint, both Debug builds, Mac capture usage text and staged documentation checks.

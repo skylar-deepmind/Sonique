@@ -7,7 +7,7 @@
     static let privatePrefix = "local.sonique.room."
 
     enum Failure: Error {
-      case oldSystem, format, unavailable, interrupted, silent
+      case oldSystem, format, unavailable, interrupted, silent, spatial
 
       var message: String {
         switch self {
@@ -15,6 +15,7 @@
         case .format: "请切回 WH-1000XM5 立体声输出后重试。"
         case .unavailable: "无法开启，请检查「隐私与安全性」里的系统录音权限。"
         case .interrupted: "背景音已停止，请检查耳机输出后重试。"
+        case .spatial: "空间音频处理失败，背景音已停止。"
         case .silent: "未收到声音，请先播放音乐并允许系统录音，再开启背景音。"
         }
       }
@@ -29,7 +30,7 @@
         for _ in 0..<40 {
           try await Task.sleep(for: .milliseconds(100))
           let signal = pipe.signal
-          if signal.invalid { throw Failure.format }
+          if signal.invalid { throw Failure.spatial }
           if signal.audible {
             try checkOutput(id)
             return BackgroundMusic.Session(healthy: { pipe.healthy }, stop: { pipe.close() })
@@ -108,10 +109,12 @@
 
     // Core Audio serializes this object's render calls. The UI reads only the small signal snapshot.
     final class Render: @unchecked Sendable {
-      private var room: RoomEffect
+      private let room: SpatialMusic
       let status = OSAllocatedUnfairLock(initialState: Signal())
 
-      init(rate: Double) { room = RoomEffect(rate: rate) }
+      init(rate: Double) throws {
+        do { room = try SpatialMusic(rate: rate) } catch { throw Failure.spatial }
+      }
 
       func run(
         _ input: UnsafePointer<AudioBufferList>, _ output: UnsafeMutablePointer<AudioBufferList>
@@ -127,12 +130,16 @@
           status.withLockIfAvailable { $0.invalid = true }
           return
         }
+        let frames = Int(source.mDataByteSize) / 8
+        guard room.process(src, into: dst, frames: frames) else {
+          dst.update(repeating: 0, count: frames * 2)
+          status.withLockIfAvailable { $0.invalid = true }
+          return
+        }
         var audible = false
-        for i in stride(from: 0, to: Int(source.mDataByteSize) / 4, by: 2) {
-          let pair = room.process(src[i], src[i + 1])
-          dst[i] = pair.0
-          dst[i + 1] = pair.1
-          if abs(pair.0) > 0.00001 || abs(pair.1) > 0.00001 { audible = true }
+        for i in 0..<(frames * 2) where abs(dst[i]) > 0.00001 {
+          audible = true
+          break
         }
         let now = DispatchTime.now().uptimeNanoseconds
         status.withLockIfAvailable { [audible] in
@@ -163,6 +170,7 @@
           try streamCount(id, kAudioDevicePropertyScopeInput) == 0
         else { throw Failure.format }
         let sampleRate = try rate(id, kAudioDevicePropertyScopeOutput)
+        let renderer = try Render(rate: sampleRate)
         let uid = try SystemAudio.string(id, kAudioDevicePropertyDeviceUID)
         let description = CATapDescription(
           excludingProcesses: [try selfProcess()], deviceUID: uid, stream: 0)
@@ -194,7 +202,7 @@
           try rate(device, kAudioDevicePropertyScopeInput) == sampleRate,
           try rate(device, kAudioDevicePropertyScopeOutput) == sampleRate
         else { throw Failure.format }
-        let renderer = Render(rate: sampleRate)
+
         render = renderer
         guard
           AudioDeviceCreateIOProcIDWithBlock(

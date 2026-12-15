@@ -77,44 +77,4 @@
       }
     }
   }
-
-  // The audio callback exclusively owns this state. Allocate the delay lines before starting I/O.
-  struct RoomEffect {
-    private var left: [Float]
-    private var right: [Float]
-    private var index = 0
-    private let near: Int
-    private let far: Int
-    private let damping: Float
-    private var lowL: Float = 0
-    private var lowR: Float = 0
-
-    init(rate: Double) {
-      near = Int(rate * 0.013)
-      far = Int(rate * 0.023)
-      let length = Int(rate * 0.041)
-      left = .init(repeating: 0, count: length)
-      right = .init(repeating: 0, count: length)
-      damping = Float(1 - exp(-2 * Double.pi * 4500 / rate))
-    }
-
-    // A quieter, narrower direct signal, two asymmetric reflections and a decaying diffuse tail.
-    mutating func process(_ l: Float, _ r: Float) -> (Float, Float) {
-      let l = l.isFinite ? max(-1, min(1, l)) : 0
-      let r = r.isFinite ? max(-1, min(1, r)) : 0
-      lowL += damping * (l - lowL)
-      lowR += damping * (r - lowR)
-      let a = index >= near ? index - near : index + left.count - near
-      let b = index >= far ? index - far : index + left.count - far
-      let echoL = 0.15 * left[a] + 0.10 * right[b] + 0.06 * right[index]
-      let echoR = 0.15 * right[b] + 0.10 * left[a] + 0.06 * left[index]
-      let feedbackL = 0.18 * (right[index] + left[b])
-      let feedbackR = 0.18 * (left[index] - right[a])
-      left[index] = lowL + feedbackL
-      right[index] = lowR + feedbackR
-      index += 1
-      if index == left.count { index = 0 }
-      return (0.31 * lowL + 0.10 * lowR + echoL, 0.31 * lowR + 0.10 * lowL + echoR)
-    }
-  }
 #endif
