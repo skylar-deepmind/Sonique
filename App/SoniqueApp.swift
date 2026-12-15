@@ -64,16 +64,27 @@ struct SoniqueApp: App {
             connection: Panel.PhoneConnection(
               handoff: handoff, configured: configured, connect: connect,
               configure: { setup = $0 }),
-            phoneStatus: details.status,
+            phoneStatus: phoneStatus,
             readDetails: {
               refresh()
               details.update(current: state.singleClipOutput, force: true)
+              #if DEBUG
+                if phase == .active && state.singleClipOutput { modes.read() }
+              #endif
             }
           )
           .frame(maxWidth: 520).frame(maxWidth: .infinity)
         }.background(Panel.backdrop.ignoresSafeArea()).scrollBounceBehavior(.basedOnSize)
       }
-      .task { await SystemAudio.observe(refresh) }
+      // A long-lived listener can capture the initial inactive scene phase.
+      // Subscribe with the current view on each activation.
+      .task(id: phase) {
+        guard phase == .active else { return }
+        await SystemAudio.observe {
+          guard !Task.isCancelled else { return }
+          refresh()
+        }
+      }
       .sheet(item: $setup) { model in
         PhoneConnectionSetup(model: model, configured: configured(model)) { enabled in
           if model == .clip { shortcutEnabled = enabled } else { xm5Enabled = enabled }
@@ -97,6 +108,18 @@ struct SoniqueApp: App {
           if new != .active { modes.refresh(active: false) }
         #endif
       }
+    }
+
+    private var phoneStatus: PhoneStatus {
+      #if DEBUG
+        if let ears = modes.ears {
+          var info = PhoneInfo()
+          if case .information(let data) = details.status { info = data }
+          info.ears = ears
+          return .information(info)
+        }
+      #endif
+      return details.status
     }
 
     private func configured(_ model: Headphone) -> Bool {

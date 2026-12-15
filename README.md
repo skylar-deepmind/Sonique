@@ -34,7 +34,9 @@ On [Debug 19](docs/progress.md#t-016-native-headphone-controls), both shortcuts 
 
 iOS controls the list. Sonique cannot take over a named headset directly or verify the output of every other app. In a [physical build 13 trial](docs/progress.md#t-012-choose-the-iphone-output), the picker opened without listing Clip while it was connected to Mac. After connection in Settings, Sonique showed Clip as the current output but received no data on its first mode read.
 
-With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. A snapshot shows available values only. The percentage is the single level reported by the earphones, without a breakdown by ear or case. Treat it as unverified if it conflicts with other indicators. In one [physical test](docs/progress.md#t-016-native-headphone-controls), iPhone showed 0% and macOS reported 100% on a separate connection. A foreground Bluetooth check is limited to 12 seconds after permission. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
+With Clip as the only current output, tap **读取电量和固件** and allow Bluetooth access. Tap the result to refresh it. The generic Bluetooth check takes up to 12 seconds after permission. It omits conflicting percentages and [unreliable zero readings](docs/prototypes/2026-12-15-T-016-clip-battery.md). You may see only the firmware. No serial number is requested. With several nearby devices of the same name, the association may be ambiguous.
+
+In Debug 22, tapping the details or reading the mode also requests left and right battery levels when Clip confirms support on firmware 2.0.3. These readings take precedence, including a confirmed zero. There is no case reading. A connection alone cannot confirm either ear's charge.
 
 In local Debug builds, tap **读取耳机音效** while Clip is the current output. Allow up to 10 seconds. After a verified read on firmware 2.0.3, tap a different mode to change the headset. Other firmware stays read-only. Release omits the mode controls.
 

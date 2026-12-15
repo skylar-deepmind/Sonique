@@ -9,6 +9,7 @@
       ("phone", nil), ("phone-xm5", nil), ("phone-idle", nil),
       ("phone-read", .readOnly(.voice)),
       ("phone-live", .result(.background)),
+      ("phone-ears-large", .result(.standard)),
       ("phone-switch", .switching(.leakage)),
       ("phone-unconfirmed", .failure("未能确认切换，耳机音效可能已变化。请重新读取。")),
       ("phone-large", .loading),
@@ -42,13 +43,16 @@
       var details = PhoneInfo()
       details.acceptBattery(Data([87]))
       details.acceptFirmware(Data("2.0.3".utf8))
+      if name == "phone-live" || name == "phone-ears-large" {
+        details.ears = EarLevels([0x23, 9, 100, 0, 100, 0, 10, 10])
+      }
       let panel = Panel(
         state: state, refresh: {}, select: { _ in },
         phoneMode: mode.map { ($0, {}) },
         connection: .init(
           handoff: PhoneHandoff(), configured: { _ in true }, connect: { _ in }, configure: { _ in }
         ), phoneStatus: .information(details), readDetails: {}
-      ).dynamicTypeSize(name == "phone-large" ? .accessibility1 : .large)
+      ).dynamicTypeSize(name.hasSuffix("-large") ? .accessibility1 : .large)
       try render(panel.frame(width: 390).background(Panel.backdrop), name, width: 390)
     }
   }

@@ -129,4 +129,19 @@ struct PhoneHandoffTests {
       state.begin(model: .clip, enabled: true, active: true, output: route(xm5), busy: false) != nil
     )
   }
+
+  @Test func quickReturnAfterConfirmedTransferDoesNotFailAtDeadline() throws {
+    let xm5 = Output(name: "WH-1000XM5", bluetooth: true, current: true)
+    for (from, to) in [(clip, xm5), (xm5, clip)] {
+      var state = PhoneHandoff()
+      let target = try #require(to.headphone)
+      let attempt = state.begin(
+        model: target, enabled: true, active: true, output: route(from), busy: false)
+      let request = try #require(attempt)
+      state.observe(route(to))
+      #expect(state.request == nil)
+      state.observe(route(from), now: request.deadline)
+      #expect(state.failure == nil)
+    }
+  }
 }

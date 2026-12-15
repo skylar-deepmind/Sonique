@@ -7,7 +7,7 @@
 
     enum Event: String {
       case accessory, opening, input, output, writable, sent, received, reused
-      case pending, budget, retry, resumed, verified
+      case pending, budget, retry, versionRetry, resumed, verified
     }
 
     private let start: Instant

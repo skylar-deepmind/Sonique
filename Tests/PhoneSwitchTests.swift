@@ -49,6 +49,70 @@
     try session.receive(ack.encoded[...])
   }
 
+  private func withEarSupport(_ snapshot: PhoneModeSnapshot) -> [MDRFrame] {
+    var frames = sample(snapshot)
+    frames[3] = MDRFrame(
+      table: 12, sequence: 1,
+      payload: [7, 0, 5, 0xe6, 0, 0xeb, 0, 0xe8, 0, 0xe9, 0, 0x29, 0])
+    return frames
+  }
+
+  @Test @MainActor func phoneEarLevelsRequireVerifiedReadAndAdvanceSequence() throws {
+    var session = PhoneModeExchange()
+    let baseline = snapshot(.standard)
+    for frame in withEarSupport(baseline) {
+      #expect(session.requestLevels() == false)
+      _ = try drain(&session)
+      try session.receive(frame.encoded[...])
+    }
+    #expect(session.requestLevels() == false)
+    _ = try drain(&session)
+    #expect(session.requestLevels() == true)
+    let levels = MDRFrame(table: 12, sequence: 0, payload: [0x23, 9, 74, 0, 83, 0, 10, 10])
+    try session.receive(levels.encoded[...])
+    #expect(session.ears == nil)
+    #expect(try drain(&session) == [MDRFrame(table: 12, sequence: 1, payload: [0x22, 9])])
+    try session.receive(levels.encoded[...])
+    #expect(session.reading == nil)
+    _ = try drain(&session)
+    #expect(session.reading == baseline.reading)
+    #expect(session.ears?.label == "左 74% · 右 83%")
+    #expect(session.requestLevels() == false)
+    try session.continueSession(change: nil)
+    #expect(try drain(&session) == [ClipQuery().request])
+    #expect(session.ears == nil)
+  }
+
+  @Test @MainActor func phoneEarLevelsDoNotDelayUnsupportedOrChangingSessions() throws {
+    let baseline = snapshot(.standard)
+    var unsupported = PhoneModeExchange()
+    try receive(baseline, into: &unsupported)
+    _ = try drain(&unsupported)
+    #expect(unsupported.requestLevels() == false)
+    var changing = PhoneModeExchange(change: PhoneModeChange(previous: baseline, target: .standard))
+    for frame in withEarSupport(baseline) {
+      _ = try drain(&changing)
+      try changing.receive(frame.encoded[...])
+    }
+    _ = try drain(&changing)
+    #expect(changing.requestLevels() == false)
+    #expect(changing.reading == baseline.reading)
+  }
+
+  @Test @MainActor func phoneOptionalBatteryTimeoutPreservesModeAndClosesStream() throws {
+    let session = try SessionFixture()
+    session.streams.open()
+    defer { session.streams.close() }
+    session.ready()
+    let baseline = snapshot(.voice)
+    for frame in withEarSupport(baseline) { try session.deliver(frame.encoded) }
+    let now = ContinuousClock.now
+    #expect(try session.streams.checkedResult(at: now) == nil)
+    #expect(
+      try session.streams.checkedResult(at: now.advanced(by: .seconds(1))) == baseline.reading)
+    #expect(!session.streams.canRetain && session.streams.ears == nil)
+  }
+
   @Test @MainActor func phoneReadOffersOneFramePerWriteWithoutChangingTheWireBytes() throws {
     let baseline = snapshot(.background)
     var session = PhoneModeExchange()

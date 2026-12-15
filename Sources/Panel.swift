@@ -140,7 +140,7 @@ struct Panel: View {
         }
         if let readDetails {
           Button(action: readDetails) {
-            Label(phoneStatus.title, systemImage: "battery.75percent")
+            Label(phoneStatus.title, systemImage: "info.circle")
               .font(.subheadline).foregroundStyle(muted).frame(minHeight: 44)
           }.disabled(busy || phoneStatus == .reading)
           if case .unavailable(let reason) = phoneStatus {

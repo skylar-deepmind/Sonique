@@ -63,6 +63,7 @@
     let reading: ClipReading
     let connectionID: Int
     let reopened: Bool
+    var ears: EarLevels?
 
     var status: HeadsetRead {
       reading.firmware == ClipTransaction.supportedFirmware
@@ -97,6 +98,7 @@
     private let query: Query
     private let releaseSession: @MainActor () -> Void
     private var previous: PhoneModeSnapshot?
+    private(set) var ears: EarLevels?
     private var change: PhoneModeChange?
     private var binding: String?
     @ObservationIgnored private var request: Task<Void, Never>?
@@ -129,6 +131,7 @@
       previous = nil
       request?.cancel()
       request = nil
+      ears = nil
       binding = current
       status = .idle
     }
@@ -153,6 +156,7 @@
         return
       }
       guard request == nil else { return }
+      if operation == nil { ears = nil }
       change = operation
       previous = nil
       status = operation.map { .switching($0.target) } ?? .loading
@@ -187,6 +191,7 @@
         self.change = nil
         let current = self.route() == binding
         if !current || verified == nil { self.releaseSession() }
+        if current, let ears = verified?.ears { self.ears = ears }
         self.previous = current ? verified : nil
         self.status = current ? result : .idle
         if report {
@@ -249,11 +254,41 @@
       requestRemaining = outbound.count
     }
 
-    var reading: ClipReading? { outbound.isEmpty ? transaction.reading : nil }
+    private(set) var ears: EarLevels?
+    private(set) var askedForLevels = false
+    private var waitingForLevels = false
+    var reading: ClipReading? { outbound.isEmpty && !waitingForLevels ? transaction.reading : nil }
+
+    // Only after completing a read-only snapshot and flushing its last acknowledgement.
+    mutating func requestLevels() -> Bool {
+      guard readOnly, !askedForLevels, transaction.supportsEarLevels,
+        reading?.firmware == ClipTransaction.supportedFirmware, !decoder.hasPartialFrame
+      else { return false }
+      askedForLevels = true
+      waitingForLevels = true
+      outbound =
+        MDRFrame(table: 12, sequence: transaction.nextSequence, payload: [0x22, 9]).encoded
+      requestRemaining = outbound.count
+      return true
+    }
+
+    private mutating func acceptLevelFrame(_ frame: MDRFrame) throws {
+      guard [12, 14].contains(frame.table) else { return }
+      guard outbound.count < 4096 else { throw ClipFailure.malformed }
+      outbound += MDRFrame(table: 1, sequence: frame.sequence ^ 1, payload: []).encoded
+      guard frame.table == 12 else { return }
+      if frame.payload.first == 0xe9 { throw ClipFailure.inconsistent }
+      guard waitingForLevels, !queryPending, !framePredatesRequest,
+        frame.payload.starts(with: [0x23, 9])
+      else { return }
+      waitingForLevels = false
+      ears = EarLevels(frame.payload)
+    }
+
     var mode: Mode? { reading?.mode }
     var queryPending: Bool { requestRemaining > 0 }
     var queuedBytes: Int { outbound.count }
-    var nextSequence: UInt8 { transaction.nextSequence }
+    var nextSequence: UInt8 { transaction.nextSequence ^ (askedForLevels ? 1 : 0) }
     var acknowledgedChange: Bool { transaction.settling || transaction.timeout == .readbackTimeout }
 
     mutating func continueSession(change: PhoneModeChange?) throws {
@@ -261,7 +296,7 @@
       else {
         throw ClipFailure.inconsistent
       }
-      var next = Self(change: change, firstSequence: transaction.nextSequence)
+      var next = Self(change: change, firstSequence: nextSequence)
       next.decoder = decoder
       next.outbound = outbound + next.outbound
       next.requestRemaining = next.outbound.count
@@ -301,6 +336,10 @@
       for byte in bytes {
         if byte == MDRFrame.startMarker { framePredatesRequest = false }
         guard let frame = try decoder.append(byte) else { continue }
+        if askedForLevels {
+          try acceptLevelFrame(frame)
+          continue
+        }
         guard transaction.reading == nil else { throw ClipFailure.inconsistent }
         let early = framePredatesRequest
         framePredatesRequest = false

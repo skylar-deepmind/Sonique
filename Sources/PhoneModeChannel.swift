@@ -15,6 +15,9 @@
     private var inputOpened = false
     private var outputOpened = false
     private var result: Result<ClipReading, Error>?
+    private var optionalRead: (until: ContinuousClock.Instant, verified: ClipReading)?
+    var ears: EarLevels? { exchange.ears }
+    var canRetain: Bool { active && optionalRead == nil }
     var timeout: PhoneReadFailure {
       switch (inputOpened, outputOpened) {
       case (false, false): .opening
@@ -108,6 +111,12 @@
 
     func checkedResult(at now: ContinuousClock.Instant = .now) throws -> ClipReading? {
       try validate()
+      // An unanswered optional read must not consume the mode deadline or leave
+      // a partially submitted frame in a reusable session.
+      if let optionalRead, result == nil, now >= optionalRead.until, !input.hasBytesAvailable {
+        close()
+        return optionalRead.verified
+      }
       if active, result == nil, !input.hasBytesAvailable {
         if exchange.beginReadback(at: now) {
           try flush()
@@ -123,7 +132,17 @@
           if let reading = exchange.reading { result = .success(reading) }
         }
       }
-      return try result?.get()
+      guard let verified = try result?.get() else { return nil }
+      optionalRead = nil
+      if !idle, !input.hasBytesAvailable, now.duration(to: deadline) >= .seconds(2),
+        exchange.requestLevels()
+      {
+        optionalRead = (now.advanced(by: .seconds(1)), verified)
+        result = nil
+        try flush()
+        return nil
+      }
+      return verified
     }
 
     private func flush() throws {
@@ -137,9 +156,26 @@
         output.hasSpaceAvailable ? output.write(bytes, maxLength: bytes.count) : 0
       }
       if let sent = exchange.submittedAt { timing?.record(.sent, at: sent) }
-      if pending, !exchange.queryPending, exchange.replies > 0, let sent = exchange.lastQueryAt {
+      if !exchange.askedForLevels, pending, !exchange.queryPending, exchange.replies > 0,
+        let sent = exchange.lastQueryAt
+      {
         timing?.submitted(exchange.replies + 1, at: sent)
       }
+    }
+
+    func repeatAcknowledgedVersion(at now: ContinuousClock.Instant) throws -> Bool {
+      // The headset acknowledged the GET, so advance only the transmit sequence.
+      // Never retry any part of a mode change, or discard pending input.
+      guard active, !idle, change == nil, result == nil,
+        let sent = exchange.submittedAt, sent.duration(to: now) >= .seconds(3),
+        exchange.queuedBytes == 0, !input.hasBytesAvailable, output.hasSpaceAvailable,
+        timeout == .mixedInput || timeout == .acknowledged
+      else { return false }
+      try Task.checkCancellation()
+      try validate()
+      exchange = PhoneModeExchange(firstSequence: exchange.nextSequence)
+      try flush()
+      return true
     }
 
     func silent(at now: ContinuousClock.Instant) -> Bool {
@@ -267,6 +303,7 @@
     private var streams: PhoneModeStreams?
     private var reopenAt: ContinuousClock.Instant?
     private var recoverySequence: UInt8?
+    private var repeatedVersion = false
     private var closed = false
     private(set) var reopened = false
 
@@ -285,8 +322,10 @@
       streams = nil
     }
 
+    var ears: EarLevels? { streams?.ears }
+
     func keepSession(in standby: PhoneModeStandby, route: String) {
-      guard let streams, let connection else { return }
+      guard let streams, streams.canRetain, let connection else { return }
       standby.keep(streams, route: route, id: connection)
       self.streams = nil
       closed = true
@@ -336,13 +375,16 @@
           timing?.record(.verified, at: now)
           return reading
         }
-        guard change == nil, !reopened else { return nil }
+        guard change == nil, !reopened, !repeatedVersion else { return nil }
         guard now.duration(to: deadline) >= .seconds(4) else {
           timing?.record(.budget, at: now)
           return nil
         }
         timing?.checkedRecovery(at: now)
-        if streams.silent(at: now) {
+        if try streams.repeatAcknowledgedVersion(at: now) {
+          repeatedVersion = true
+          timing?.record(.versionRetry, at: now)
+        } else if streams.silent(at: now) {
           timing?.record(.retry, at: now)
           // Try the other starting bit only for the first GET on a fresh read-only session.
           recoverySequence = streams.nextSequence
@@ -456,9 +498,11 @@
         }
         if let reading, let device {
           try Task.checkCancellation()
+          let ears = attempt.ears
           attempt.keepSession(in: standby, route: route)
           return PhoneModeSnapshot(
-            reading: reading, connectionID: device.connectionID, reopened: attempt.reopened)
+            reading: reading, connectionID: device.connectionID, reopened: attempt.reopened,
+            ears: ears)
         }
       }
       throw ClipFailure.disconnected

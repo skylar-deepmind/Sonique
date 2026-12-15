@@ -12,18 +12,40 @@ extension HeadsetRead {
   }
 }
 
+struct EarLevels: Equatable {
+  let left: UInt8
+  let right: UInt8
+
+  init?(_ payload: [UInt8]) {
+    guard payload.count == 8, payload.starts(with: [0x23, 0x09]),
+      payload[2] <= 100, payload[4] <= 100, payload[3] <= 3, payload[5] <= 3,
+      payload[6] <= 100, payload[7] <= 100
+    else { return nil }
+    left = payload[2]
+    right = payload[4]
+  }
+
+  var label: String { "左 \(left)% · 右 \(right)%" }
+}
+
 struct PhoneInfo: Equatable {
-  var battery: UInt8?
+  var ears: EarLevels?
+  private var levels = Set<UInt8>()
+  var battery: UInt8? { levels.count == 1 ? levels.first : nil }
+
+  // A zero from this generic service conflicted with both independent ear levels.
+  var displayedBattery: UInt8? { battery.flatMap { $0 == 0 ? nil : $0 } }
   var firmware: String?
 
   var label: String? {
-    let parts = [battery.map { "电量 \($0)%" }, firmware.map { "固件 " + $0 }].compactMap { $0 }
+    let charge = ears?.label ?? displayedBattery.map { "电量 \($0)%" }
+    let parts = [charge, firmware.map { "固件 " + $0 }].compactMap { $0 }
     return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
   }
 
   mutating func acceptBattery(_ bytes: Data) {
     guard bytes.count == 1, let percent = bytes.first, percent <= 100 else { return }
-    battery = percent
+    levels.insert(percent)
   }
 
   mutating func acceptFirmware(_ bytes: Data) {

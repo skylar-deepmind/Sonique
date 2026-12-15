@@ -55,7 +55,10 @@
     private var selection: Task<Void, Never>?
     private var completion: ((PhoneStatus) -> Void)?
     private var info = PhoneInfo()
-    private var pending = Set<CBUUID>()
+    // Service and characteristic UUIDs may be repeated for separate batteries.
+    private var pending = Set<ObjectIdentifier>()
+    private var retried = Set<ObjectIdentifier>()
+    private var retries: [Task<Void, Never>] = []
     private var started = false
 
     func start(_ completion: @escaping (PhoneStatus) -> Void) {
@@ -67,6 +70,8 @@
     func stop() {
       completion = nil
       deadline?.cancel()
+      for retry in retries { retry.cancel() }
+      retries.removeAll()
       selection?.cancel()
       peripheral?.delegate = nil
       manager?.delegate = nil
@@ -160,7 +165,7 @@
       }
       for service in services where [batteryService, deviceService].contains(service.uuid) {
         let field = service.uuid == batteryService ? level : revision
-        pending.insert(field)
+        pending.insert(ObjectIdentifier(service))
         device.discoverCharacteristics([field], for: service)
       }
       if pending.isEmpty { finish() }
@@ -170,31 +175,45 @@
       _ device: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?
     ) {
       guard device === peripheral else { return }
-      let field = service.uuid == batteryService ? level : revision
-      guard error == nil,
-        let characteristic = service.characteristics?.first(where: {
-          $0.uuid == field && $0.properties.contains(.read)
-        })
-      else {
-        complete(field)
-        return
+      guard pending.remove(ObjectIdentifier(service)) != nil else { return }
+      let expected = service.uuid == batteryService ? level : revision
+      if error == nil {
+        for field in service.characteristics ?? []
+        where field.uuid == expected && field.properties.contains(.read) {
+          pending.insert(ObjectIdentifier(field))
+          device.readValue(for: field)
+        }
       }
-      device.readValue(for: characteristic)
+      if pending.isEmpty { finish() }
     }
 
     func peripheral(
       _ device: CBPeripheral, didUpdateValueFor field: CBCharacteristic, error: Error?
     ) {
-      guard device === peripheral, pending.contains(field.uuid) else { return }
+      let key = ObjectIdentifier(field)
+      guard device === peripheral, pending.contains(key) else { return }
       if error == nil, let bytes = field.value {
-        if field.uuid == level { info.acceptBattery(bytes) }
+        if field.uuid == level {
+          #if DEBUG
+            let kind = bytes.count != 1 ? "malformed" : bytes.first == 0 ? "zero" : "nonzero"
+            print("Sonique battery: \(kind) retry=\(retried.contains(key))")
+          #endif
+          if bytes == Data([0]), retried.insert(key).inserted {
+            retries.append(
+              Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(800)) } catch { return }
+                guard let self, self.peripheral === device, self.pending.contains(key) else {
+                  return
+                }
+                device.readValue(for: field)
+              })
+            return
+          }
+          info.acceptBattery(bytes)
+        }
         if field.uuid == revision { info.acceptFirmware(bytes) }
       }
-      complete(field.uuid)
-    }
-
-    private func complete(_ field: CBUUID) {
-      pending.remove(field)
+      pending.remove(key)
       if pending.isEmpty { finish() }
     }
   }

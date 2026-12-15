@@ -323,6 +323,35 @@
     }
   }
 
+  @Test @MainActor func phoneAcknowledgedVersionCanRetryOnceOnSameStreams() throws {
+    let start = ContinuousClock.now
+    let attempt = PhoneModeAttempt(deadline: start.advanced(by: .seconds(10)))
+    defer { attempt.close() }
+    let first = try SessionFixture()
+    func tick(_ offset: Int) throws {
+      _ = try attempt.poll(at: start.advanced(by: .seconds(offset)), connectionID: 1) {
+        guard offset == 0 else { throw PhoneReadFailure.session }
+        return first.streams
+      }
+    }
+    try tick(0)
+    first.ready()
+    let version = ClipQuery().request
+    let notice = MDRFrame(table: 14, sequence: 0, payload: [1])
+    let ack = MDRFrame(table: 1, sequence: 1, payload: [])
+    try first.deliver(ack.encoded + notice.encoded)
+    try tick(1)
+    #expect(first.sent == Data(version.encoded + ack.encoded))
+    try tick(4)
+    let second = MDRFrame(table: 12, sequence: 1, payload: version.payload)
+    #expect(first.sent == Data(version.encoded + ack.encoded + second.encoded))
+    try tick(6)
+    #expect(!attempt.reopened)
+    try first.deliver(MDRFrame(table: 12, sequence: 1, payload: [1, 0, 3, 0, 0, 0]).encoded)
+    let model = MDRFrame(table: 12, sequence: 0, payload: [4, 1])
+    #expect(first.sent?.suffix(model.encoded.count) == Data(model.encoded))
+  }
+
   @Test @MainActor func phoneNeverReplacesOnInputOrPartialSetup() throws {
     let cases: [[UInt8]] = [
       [], [0x3e], MDRFrame(table: 1, sequence: 1, payload: []).encoded,

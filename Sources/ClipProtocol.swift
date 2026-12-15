@@ -89,6 +89,7 @@
       }
     }
 
+    private(set) var supportsEarLevels = false
     private var step = Step.version
     private var firmware = ""
     private var enabled: Mode?
@@ -124,6 +125,7 @@
       case .features:
         guard p.count >= 3, p.count == 3 + 2 * Int(p[2]) else { throw ClipFailure.malformed }
         let ids = Set(stride(from: 3, to: p.count, by: 2).map { p[$0] })
+        supportsEarLevels = ids.contains(0x29)
         guard ids.isSuperset(of: [0xe6, 0xeb, 0xe8, 0xe9]) else { throw ClipFailure.unsupported }
       case .background, .voice, .leakage:
         guard p.count == (step == .background ? 4 : 3), p[2] < 2 else {
@@ -170,6 +172,7 @@
     }
 
     var settling: Bool { phase == .settling }
+    var supportsEarLevels: Bool { query.supportsEarLevels }
     var sampling: Bool { phase == .initial }
     var start: MDRFrame { MDRFrame(table: 12, sequence: sequence, payload: query.request.payload) }
     var nextSequence: UInt8 { sequence ^ 1 }
