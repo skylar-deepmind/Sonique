@@ -64,7 +64,7 @@ Keep experimental code and data outside every Git repository, including ignored 
 
 ## Project verification
 
-Run `./scripts/check` from the repository root with the tools listed in [local setup](../README.md). It checks formatting, runs Swift tests including the host inventory, regenerates the project, builds the two debug apps and validates the staged documentation and whitespace. The compiler type-checks both OS-specific paths. Inspect the generated images under `.build/previews/` for layout changes. They use fixture data.
+Run `./scripts/check` from the repository root with the tools listed in [local setup](usage.md#run-locally). It checks formatting, runs Swift tests including the host inventory, regenerates the project, builds the two debug apps and validates the staged documentation and whitespace. The compiler type-checks both OS-specific paths. Inspect the generated images under `.build/previews/` for layout changes. They use fixture data.
 
 Use [A1–A5](project-prompt.md) for changes to detection and preview behavior. Compare with real Mac output settings, exercise refresh and the four choices, and run the phone target in Simulator for the empty route and larger type. Record the environment, results and unverified paths in [progress](progress.md). A6 requires separate physical hardware evidence on each target before claiming mode control.
 
@@ -74,7 +74,7 @@ Use [A1–A5](project-prompt.md) for changes to detection and preview behavior. 
 - The local pre-push hook scans each outgoing tip with Gitleaks 8 and checks history for personal metadata and private paths. To enable it in a fresh clone, install Gitleaks and run `git config --local core.hooksPath .githooks` after checking for existing hooks. Run `python3 scripts/check_public.py HEAD` to check manually. These checks supplement review and cannot detect every disclosure.
 - If the check fails, inspect locally, remove sensitive material from every outgoing revision, and rerun before publishing. Avoid printing secret values. Never push a local backup. Publish only authorized refs.
 
-For a verified Clip, run the optional read-only check documented in the [README](../README.md). Only with express authorization to temporarily change the connected headset, run `SONIQUE_LIVE_SWITCH=restore-after-test swift test --filter switchModesAndRestore`. This changes physical listening modes. It attempts restoration even on test failure. An interruption or disconnect can prevent restoration, so verify the actual result independently. Never run it in CI or as a routine regression.
+For a verified Clip, run the optional read-only check documented in the [verification guide](usage.md#verify). Only with express authorization to temporarily change the connected headset, run `SONIQUE_LIVE_SWITCH=restore-after-test swift test --filter switchModesAndRestore`. This changes physical listening modes. It attempts restoration even on test failure. An interruption or disconnect can prevent restoration, so verify the actual result independently. Never run it in CI or as a routine regression.
 
 ### End-of-round synchronization
 

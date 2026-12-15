@@ -4,12 +4,19 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-016](#t-016-native-headphone-controls) updated the [Mac menu](design/2026-12-13-T-001-clip.md#t-016--mac-output-icons) with warm white headset art for dark appearance and a circular cup during drag. The light appearance remains unchanged.
-- **Confirmed next action** — None. No physical distance write authorized this round.
+- **Current stage** — [T-017](#t-017-simplify-the-readme) updated the [README](../README.md) and moved detailed instructions to the [usage guide](usage.md). No app release.
+- **Confirmed next action** — None. [T-016](#t-016-native-headphone-controls) hardware checks remain open.
 - **Recommendations** — First, with explicit approval, change and independently read all three Clip distances on Mac, then restore the original setting. This checks the hardware response beyond the fixtures. Second, check carryover after a handoff only if requested.
 - **Blockers and decisions** — Clip 2.0.3 has a fixed tap cycle. [T-012](#t-012-choose-the-iphone-output) iPhone mode reliability and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only work remain deferred.
-- **Resume here** — [Mac controls](../README.md#use-on-mac), [distance tests](../Tests/TransactionTests.swift), [tap findings](prototypes/2026-12-15-T-016-clip-taps.md) and [acceptance criteria](project-prompt.md#acceptance-criteria).
+- **Resume here** — [Mac controls](usage.md#use-on-mac), [distance tests](../Tests/TransactionTests.swift), [tap findings](prototypes/2026-12-15-T-016-clip-taps.md) and [acceptance criteria](project-prompt.md#acceptance-criteria).
 - **Verification** — Native menu reads and simulated gestures passed. Physical distance switching, cross-host carryover, separate ear levels on iPhone, disconnect during a write, live animation and VoiceOver remain unverified.
+
+## T-017 Simplify the README
+
+- Status **Completed**
+- 2026-12-15 · From 5596dcc, applied the approved [README](../README.md) with the centered [headphone logo](assets/sonique.svg), “Less adjusting. More listening.”, the [Mac menu demo](assets/mac-menu.gif) and three steps. Kept build instructions collapsed. Moved the full [guide](usage.md) and updated links. No changes to app code or distribution.
+- Reviewed light, dark and narrow layouts. The 11-second animation uses simulated menu states, keeps the volume fixed across output changes and ends with a theme comparison. Verified the 220-frame GIF against the approved preview, inspected frames and checked relative links.
+- Xcode 26.3 · `./scripts/check` passed lint, 120 routine tests, both Debug builds and staged documentation checks. Four opt-in hardware tests skipped. No device control needed.
 
 ## T-016 Native headphone controls
 
@@ -215,7 +222,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - 2026-12-13 · Updated the paired iPhone with permission. Verified the signature of Debug 0.1 (3) from eba488f, the change from build 2 to 3 in the app inventory and successful launch. Left build 3 installed. No automatic mode read or change.
 - Two right-only manual reads on build 3 with Mac disconnected matched Clip audio, opened two sessions and timed out at the 10-second budget with no validated first reply. The second was a retry after the information reader had stopped. Both output streams accepted the first query. Neither result establishes delivery to Clip, absence of incoming bytes or the cause. No settings changed.
 - After installation, `./scripts/check` passed with 35 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped.
-- 2026-12-13 · Debug 0.1 (4) differentiates no input, incomplete input, acknowledgements and unrelated frames before the first valid reply. Added an [opt-in mode-first launch](../README.md#use-on-iphone) with a single categorical console result. Normal launches remain manual. No packet logging or changes to the seven required checks.
+- 2026-12-13 · Debug 0.1 (4) differentiates no input, incomplete input, acknowledgements and unrelated frames before the first valid reply. Added an [opt-in mode-first launch](usage.md#use-on-iphone) with a single categorical console result. Normal launches remain manual. No packet logging or changes to the seven required checks.
 - Fixed buffered console reporting after the first redirected simulator check returned no result. On iOS 18.6 Simulator the flagged launch then reported a missing route exactly once and the normal launch produced no report. Verified signed build 4 has no change transaction. Release excludes the accessory framework and declaration. `./scripts/check` passed with 38 routine tests, lint, both Debug builds and staged documentation checks. Three optional Mac hardware tests were skipped.
 - Authorized right-only comparison with Mac disconnected. Verified update from 3 to 4 and launch. One route match, one session, first query accepted by the local output stream, zero input bytes read and zero complete mode reads at the 10-second deadline. No automatic information lookup ran. This rules out concurrent detail reads as a necessary condition for failure. It does not prove delivery to the headset or identify where the reply was lost. Verified build 4 remained installed.
 - 2026-12-13 · Debug 0.1 (5) can repeat the first version query once after two silent seconds under the existing 10-second deadline. No reconnection, setting changes or retries after any input. See [ADR-001](decisions/2026-12-13-T-001-routing.md).

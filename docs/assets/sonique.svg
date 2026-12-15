@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="base" x1="0" x2=".45" y1="0" y2="1">
+      <stop offset="0" stop-color="#fff9f1"/>
+      <stop offset="0.5" stop-color="#fff2e5"/>
+      <stop offset="1" stop-color="#ffdbc5"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="0" x2=".9" y1=".1" y2=".9">
+      <stop offset="0" stop-color="#ffad42"/>
+      <stop offset="0.5" stop-color="#ff6437"/>
+      <stop offset="1" stop-color="#ec2867"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" x2=".45" y1="0" y2="1">
+      <stop offset="0" stop-color="#262640"/>
+      <stop offset="0.5" stop-color="#372d55"/>
+      <stop offset="1" stop-color="#16142c"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" x2=".45" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#adbbcd"/>
+      <stop offset="1" stop-color="#7a8da8"/>
+    </linearGradient>
+    <filter id="lift" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#9f3725" flood-opacity=".18"/>
+    </filter>
+  </defs>
+  <path d="M64 2.5C91.5 2.5 103 2.5 114.2 13.8S125.5 36.5 125.5 64 125.5 103 114.2 114.2 91.5 125.5 64 125.5 25 125.5 13.8 114.2 2.5 91.5 2.5 64 2.5 25 13.8 13.8 36.5 2.5 64 2.5Z" fill="url(#base)" stroke="#253c6414"/>
+  <path d="M64 2.5C91.5 2.5 103 2.5 114.2 13.8S125.5 36.5 125.5 64 125.5 103 114.2 114.2 91.5 125.5 64 125.5 25 125.5 13.8 114.2 2.5 91.5 2.5 64 2.5 25 13.8 13.8 36.5 2.5 64 2.5Z" transform="translate(1.1 1.1) scale(.983)" stroke="url(#edge)" stroke-opacity=".33" stroke-width="1.3"/>
+  <g filter="url(#lift)">
+    <path d="M25 68C25 37 44 20 64 20C84 20 103 37 103 68" stroke="url(#ink)" stroke-width="10" stroke-linecap="round"/>
+    <g transform="rotate(-16 36 82)">
+      <rect x="21" y="60" width="30" height="43" rx="14" fill="url(#ink)"/>
+      <rect x="32" y="60" width="20" height="43" rx="10" fill="url(#coral)"/>
+      <path d="M39 65Q36 67 36 72" stroke="#fff" opacity=".66" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(128 0)scale(-1 1)">
+      <g transform="rotate(-16 36 82)">
+        <rect x="21" y="60" width="30" height="43" rx="14" fill="url(#ink)"/>
+        <rect x="32" y="60" width="20" height="43" rx="10" fill="url(#coral)"/>
+        <path d="M39 65Q36 67 36 72" stroke="#fff" opacity=".66" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+    </g>
+    <circle cx="64" cy="61" r="9" fill="url(#coral)"/>
+  </g>
+</svg>

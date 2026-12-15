@@ -1,5 +1,6 @@
 # Project documentation
 
+- [Using Sonique](usage.md) covers Mac and iPhone controls, setup, verification and troubleshooting.
 - [Intent and scope](intent.md) covers users, commitments, boundaries and acceptance criteria.
 - [Decisions](decisions.md) records current choices, reasons and conditions for reconsideration.
 - [Progress](progress.md) tracks open work, next steps and verification results.
