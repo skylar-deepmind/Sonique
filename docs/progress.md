@@ -4,12 +4,18 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-017](#t-017-simplify-the-readme) updated the [README](../README.md) and moved detailed instructions to the [usage guide](usage.md). No app release.
+- **Current stage** — [T-018](#t-018-verify-mac-startup) verified local Mac startup and login item registration. No public app release.
 - **Confirmed next action** — None. [T-016](#t-016-native-headphone-controls) hardware checks remain open.
 - **Recommendations** — First, with explicit approval, change and independently read all three Clip distances on Mac, then restore the original setting. This checks the hardware response beyond the fixtures. Second, check carryover after a handoff only if requested.
 - **Blockers and decisions** — Clip 2.0.3 has a fixed tap cycle. [T-012](#t-012-choose-the-iphone-output) iPhone mode reliability and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only work remain deferred.
 - **Resume here** — [Mac controls](usage.md#use-on-mac), [distance tests](../Tests/TransactionTests.swift), [tap findings](prototypes/2026-12-15-T-016-clip-taps.md) and [acceptance criteria](project-prompt.md#acceptance-criteria).
 - **Verification** — Native menu reads and simulated gestures passed. Physical distance switching, cross-host carryover, separate ear levels on iPhone, disconnect during a write, live animation and VoiceOver remain unverified.
+
+## T-018 Verify Mac startup
+
+- Status **Completed**
+- 2026-12-16 · Built SoniqueMac Release 0.1 (1) from 1b9947a with Xcode 26.3 on macOS 15.6.1. Verified the installed copy's signature and confirmed a single [menu bar app](../App/SoniqueApp.swift) finished launching from that copy. System Events returned one matching login item pointing to the installed app. A fresh login was not exercised to preserve the active session. No app code changed.
+- The system login item report confirmed registration was enabled and allowed. `./scripts/check` passed lint, 120 routine tests, both Debug builds and staged documentation checks. Four opt-in hardware tests skipped.
 
 ## T-017 Simplify the README
 
