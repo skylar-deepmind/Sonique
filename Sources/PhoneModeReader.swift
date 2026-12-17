@@ -65,10 +65,7 @@
     let reopened: Bool
     var ears: EarLevels?
 
-    var status: HeadsetRead {
-      reading.firmware == ClipTransaction.supportedFirmware
-        ? .result(reading.mode) : .readOnly(reading.mode)
-    }
+    var status: HeadsetRead { reading.status }
   }
 
   @MainActor final class PhoneModeChange {
@@ -86,7 +83,7 @@
 
     func matches(_ snapshot: PhoneModeSnapshot) -> Bool {
       !cancelled && !snapshot.reopened && snapshot.connectionID == previous.connectionID
-        && snapshot.reading.firmware == ClipTransaction.supportedFirmware
+        && snapshot.reading.writable && snapshot.reading.firmware == previous.reading.firmware
         && snapshot.reading.distance == previous.reading.distance && snapshot.reading.mode == target
     }
   }
@@ -262,7 +259,7 @@
     // Only after completing a read-only snapshot and flushing its last acknowledgement.
     mutating func requestLevels() -> Bool {
       guard readOnly, !askedForLevels, transaction.supportsEarLevels,
-        reading?.firmware == ClipTransaction.supportedFirmware, !decoder.hasPartialFrame
+        reading != nil, !decoder.hasPartialFrame
       else { return false }
       askedForLevels = true
       waitingForLevels = true

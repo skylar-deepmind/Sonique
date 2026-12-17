@@ -11,7 +11,6 @@
     let ambientSelected: Bool
     let focus: UInt8
     let level: UInt8
-    var writable: Bool { firmware == "2.5.1" }
   }
 
   // WH-1000XM5 uses the dual NC/ASM control. Keep the stored ambient settings intact.
@@ -70,10 +69,7 @@
         step = .firmware
         return [ack, next([4, 2])]
       case .firmware where p.starts(with: [5, 2]):
-        guard p.count > 3, p.count <= 18, Int(p[2]) == p.count - 3,
-          p.dropFirst(3).allSatisfy({ $0 == 46 || (48...57).contains($0) })
-        else { throw ClipFailure.malformed }
-        firmware = String(decoding: p.dropFirst(3), as: UTF8.self)
+        firmware = try frame.firmwareRevision()
         step = .functions
         return [ack, next([6, 0])]
       case .functions where p.starts(with: [7, 0]):
@@ -93,9 +89,10 @@
           reading = sample
           return [ack]
         }
-        guard let expected, sample.writable else { throw ClipFailure.unsupported }
+        guard let expected else { throw ClipFailure.unsupported }
         if step == .checking {
-          guard mode == target, expected.focus == sample.focus, expected.level == sample.level
+          guard mode == target, expected.focus == sample.focus, expected.level == sample.level,
+            target != .off || sample.ambientSelected == expected.ambientSelected
           else { throw ClipFailure.inconsistent }
           reading = sample
           return [ack]

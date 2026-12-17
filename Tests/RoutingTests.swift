@@ -52,7 +52,9 @@
         exchange: { mode, _, room in
           self.modes.append(mode)
           return .init(
-            reading: .init(firmware: "2.0.3", mode: mode ?? .voice, distance: room?.rawValue ?? 1),
+            reading: .init(
+              firmware: "3.0.0", mode: mode ?? .voice, distance: room?.rawValue ?? 1, writable: true
+            ),
             binding: 1)
         })
     }
@@ -311,7 +313,7 @@
         if target != nil { #expect(previous?.binding == 9) }
         return .init(
           reading: .init(
-            firmware: "2.5.1", mode: target ?? .ambient,
+            firmware: "3.0.0", mode: target ?? .ambient,
             ambientSelected: target == nil, focus: 0, level: 12), binding: 9)
       },
       outputs: { routes },

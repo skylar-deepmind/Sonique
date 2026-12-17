@@ -9,7 +9,7 @@
     var suspended: CheckedContinuation<MacController.Sample, Never>?
     var allowed = true
     func sample(_ mode: Mode) -> MacController.Sample {
-      .init(reading: .init(firmware: "2.0.3", mode: mode, distance: 1), binding: 1)
+      .init(reading: .init(firmware: "2.0.3", mode: mode, distance: 1, writable: true), binding: 1)
     }
     func controller(_ behavior: @escaping @MainActor (Int) async throws -> MacController.Sample)
       -> MacController

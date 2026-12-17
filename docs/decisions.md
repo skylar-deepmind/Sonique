@@ -1,5 +1,9 @@
 # Decision index
 
+## T-019 · 2026-12-17
+
+- [ADR-001](decisions/2026-12-13-T-001-routing.md#t-019--protocol-compatibility) · The listener approved checking protocol compatibility for native mode changes. This replaces the fixed firmware requirements below for Clip and XM5. Keep device binding, fresh state checks and readback. [A19](project-prompt.md#acceptance-criteria) covers compatibility across revisions.
+
 ## T-016 · 2026-12-15
 
 - Q-002 and Q-004 · 2026-12-15 revision. Prioritize native mode changes on Mac and the headset. A failed iPhone mode read need not block listening or a handoff. Retain experimental reads and require verification before showing a mode. The requested Clip cycle would replace Sound Leakage Reduction with Background Music if supported. [EXP-014](prototypes/2026-12-15-T-016-clip-taps.md) found no such assignment on firmware 2.0.3. Keep all four Mac choices and the stock headset gesture.
@@ -34,7 +38,7 @@
 
 ## T-003 and T-004 · 2026-12-13
 
-- [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). Restrict writes to the tested firmware and device. Revisit other firmware after physical checks.
+- [ADR-001](decisions/2026-12-13-T-001-routing.md) · The Mac implementation now includes user-initiated reads and confirmed changes after [EXP-001](prototypes/2026-12-13-T-003-clip-readback.md). The original restriction to the tested firmware and device was revised by [T-019](#t-019--2026-12-17) for firmware only.
 - [PROD-001](design/2026-12-13-T-001-clip.md) · ACT-004 supersedes the initial Mac preview. iPhone controls remain local. The light purple grid stays provisional.
 
 ## T-015 · 2026-12-15
@@ -73,7 +77,7 @@
 
 - Q-003 · After a failed build 9 switch, establish two-ear read, tap and refresh behavior first under [A10](project-prompt.md#acceptance-criteria). Keep the right-only A9 goal open. [ADR-001](decisions/2026-12-13-T-001-routing.md) allows brief foreground reuse starting with build 10.
 
-- Q-003 · Prioritize real iPhone mode switching, then background effects, runtime analysis, mixing and finally design refinements. [ACT-007](design/2026-12-13-T-001-clip.md) supersedes the preview constraint for local iPhone Debug builds. [ADR-001](decisions/2026-12-13-T-001-routing.md) limits writes to a verified Clip on 2.0.3 following a tap. Device trials need user participation. Release remains unchanged.
+- Q-003 · Prioritize real iPhone mode switching, then background effects, runtime analysis, mixing and finally design refinements. [ACT-007](design/2026-12-13-T-001-clip.md) supersedes the preview constraint for local iPhone Debug builds. [ADR-001](decisions/2026-12-13-T-001-routing.md) originally limited writes to a verified Clip on 2.0.3 following a tap. [T-019](#t-019--2026-12-17) replaces the firmware restriction. Device trials need user participation. Release remains unchanged.
 - [PROD-001](design/2026-12-13-T-001-clip.md) and [ADR-001](decisions/2026-12-13-T-001-routing.md) · Reuse the provisional four-tile layout in a smaller Mac menu bar panel. Only retry reads. Verify mobile Bluetooth service availability before enabling any iPhone commands.
 
 ## T-010 · 2026-12-13

@@ -48,11 +48,16 @@
       let next = try query.receive(response(payload))
       #expect(next.first == MDRFrame(table: 1, sequence: 1, payload: []))
     }
-    #expect(query.reading == ClipReading(firmware: "2.0.3", mode: mode, distance: 2))
+    #expect(
+      query.reading == ClipReading(firmware: "2.0.3", mode: mode, distance: 2, writable: true))
   }
 
   @Test func rejectsIncompleteOrInconsistentReads() throws {
     #expect(throws: ClipFailure.unsupported) { _ = try start([0xe6, 0xe8, 0xe9]) }
+    var unknown = ClipQuery()
+    #expect(throws: ClipFailure.unsupported) {
+      _ = try unknown.receive(response([1, 0, 4, 0, 0, 0]))
+    }
     var query = try start()
     _ = try query.receive(response([0xe7, 9, 0, 1]))
     #expect(throws: ClipFailure.inconsistent) { _ = try query.receive(response([0xe7, 6, 0])) }
@@ -102,6 +107,7 @@
   @Test(.enabled(if: ProcessInfo.processInfo.environment["SONIQUE_LIVE_READ"] == "1"))
   @MainActor func readConnectedClip() async throws {
     let reading = try await MacClipReader.read()
+    print("Clip mode write capability:", reading.writable)
     #expect(!reading.firmware.isEmpty)
     #expect(reading.distance <= 2)
   }

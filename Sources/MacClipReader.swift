@@ -65,7 +65,7 @@
       try await run(
         .clip,
         transaction: ClipTransaction(
-          target: target, expected: room == nil ? nil : previous?.reading, room: room),
+          target: target, expected: previous?.reading, room: room),
         requiredBinding: target == nil ? nil : previous?.binding, changing: target != nil)
     }
 

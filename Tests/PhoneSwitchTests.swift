@@ -7,7 +7,7 @@
     -> PhoneModeSnapshot
   {
     PhoneModeSnapshot(
-      reading: ClipReading(firmware: firmware, mode: mode, distance: distance),
+      reading: ClipReading(firmware: firmware, mode: mode, distance: distance, writable: true),
       connectionID: id, reopened: false)
   }
 
@@ -59,7 +59,7 @@
 
   @Test @MainActor func phoneEarLevelsRequireVerifiedReadAndAdvanceSequence() throws {
     var session = PhoneModeExchange()
-    let baseline = snapshot(.standard)
+    let baseline = snapshot(.standard, firmware: "3.1.0")
     for frame in withEarSupport(baseline) {
       #expect(session.requestLevels() == false)
       _ = try drain(&session)
@@ -740,30 +740,31 @@
     #expect(reader.status == .idle)
   }
 
-  @Test @MainActor func phoneSwitchBlocksUnknownFirmwareAndMismatchedResults() async {
+  @Test @MainActor func phoneSwitchAcceptsCompatibleFirmwareAndRejectsMismatches() async {
+    let prior = snapshot(.background, firmware: "3.1.0")
+    let valid = snapshot(.voice, firmware: "3.1.0")
     for returned in [
-      snapshot(.voice, id: 6), snapshot(.voice, firmware: "2.0.4"), snapshot(.voice, distance: 0),
-      snapshot(.leakage),
+      valid, snapshot(.voice, firmware: "3.1.0", id: 6), snapshot(.voice),
+      snapshot(.voice, firmware: "3.1.0", distance: 0), snapshot(.leakage, firmware: "3.1.0"),
     ] {
       var requests = 0
       let reader = PhoneModeReader(
         route: { "route" },
         query: { _, change in
           requests += 1
-          if requests == 1 { return snapshot(.background, firmware: "2.0.4") }
-          return change == nil ? snapshot(.background) : returned
+          return change == nil ? prior : returned
         })
       reader.refresh(active: true)
       reader.read()
       await reader.waitUntilIdle()
-      reader.select(.voice)
-      #expect(reader.status == .readOnly(.background))
-      reader.read()
-      await reader.waitUntilIdle()
+      #expect(reader.status == .result(.background))
       reader.select(.voice)
       await reader.waitUntilIdle()
-      #expect(reader.status == .failure(PhoneReadFailure.unconfirmed.message))
-      #expect(requests == 3)
+      let matches = returned.connectionID == valid.connectionID && returned.reading == valid.reading
+      #expect(
+        reader.status
+          == (matches ? .result(.voice) : .failure(PhoneReadFailure.unconfirmed.message)))
+      #expect(requests == 2)
     }
   }
 #endif

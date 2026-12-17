@@ -4,9 +4,10 @@
 
   @testable import SoniqueKit
 
-  private func unsupportedSnapshot(mode: Mode, reopened: Bool) -> PhoneModeSnapshot {
+  private func readOnlySnapshot(mode: Mode, reopened: Bool) -> PhoneModeSnapshot {
     PhoneModeSnapshot(
-      reading: ClipReading(firmware: "1.0.0", mode: mode, distance: 1), connectionID: 1,
+      reading: ClipReading(firmware: "1.0.0", mode: mode, distance: 1, writable: false),
+      connectionID: 1,
       reopened: reopened)
   }
 
@@ -254,7 +255,7 @@
         readOnLaunch: enabled, route: { "clip" },
         query: { _, _ in
           attempts += 1
-          return unsupportedSnapshot(mode: .voice, reopened: false)
+          return readOnlySnapshot(mode: .voice, reopened: false)
         })
       for _ in 0..<3 {
         reader.refresh(active: true)
@@ -275,7 +276,7 @@
       readOnLaunch: true, route: { "clip" },
       query: { _, _ in
         Issue.record("Unexpected deferred query")
-        return unsupportedSnapshot(mode: .background, reopened: false)
+        return readOnlySnapshot(mode: .background, reopened: false)
       })
     reader.readOnFirstActivation()
     reader.refresh(active: true)
@@ -341,7 +342,7 @@
       query: { _, _ in
         attempts += 1
         if attempts == 2 { throw ClipFailure.timeout }
-        return unsupportedSnapshot(mode: .background, reopened: true)
+        return readOnlySnapshot(mode: .background, reopened: true)
       })
     reader.read()
     #expect(reader.status == .idle)
@@ -353,6 +354,8 @@
     #expect(attempts == 1)
     #expect(reader.status == .readOnly(.background))
     #expect(!reader.status.canChange)
+    reader.select(.voice)
+    #expect(reader.status == .readOnly(.background))
     reader.read()
     #expect(reader.status.confirmed == nil)
     await reader.waitUntilIdle()
@@ -378,7 +381,7 @@
       route: { route.id },
       query: { identity, _ in
         if identity == "original" { return await withCheckedContinuation { suspended = $0 } }
-        return unsupportedSnapshot(mode: .leakage, reopened: false)
+        return readOnlySnapshot(mode: .leakage, reopened: false)
       })
     reader.refresh(active: true)
     reader.read()
@@ -389,7 +392,7 @@
     #expect(reader.status == .idle)
     reader.read()
     await reader.waitUntilIdle()
-    old.resume(returning: unsupportedSnapshot(mode: .standard, reopened: true))
+    old.resume(returning: readOnlySnapshot(mode: .standard, reopened: true))
     await Task.yield()
     #expect(reader.status == .readOnly(.leakage))
   }

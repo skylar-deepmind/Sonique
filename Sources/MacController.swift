@@ -324,9 +324,7 @@
           authorizedRead = true
           noiseSample = outcome
           lastSuccess = .now
-          noise =
-            outcome.reading.writable
-            ? .result(outcome.reading.mode) : .readOnly(outcome.reading.mode)
+          noise = .result(outcome.reading.mode)
         } catch {
           guard generation == token, !Task.isCancelled else { return }
           if error as? ClipFailure == .permission { authorizedRead = false }
@@ -381,9 +379,7 @@
           authorizedRead = true
           sample = outcome
           lastSuccess = .now
-          state.headset =
-            outcome.reading.firmware == ClipTransaction.supportedFirmware
-            ? .result(outcome.reading.mode) : .readOnly(outcome.reading.mode)
+          state.headset = outcome.reading.status
         } catch {
           guard generation == token, !Task.isCancelled else { return }
           if error as? ClipFailure == .permission { authorizedRead = false }

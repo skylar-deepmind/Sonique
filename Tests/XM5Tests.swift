@@ -14,7 +14,7 @@
     var transaction = XM5Transaction(target: target, expected: previous)
     for bytes in [
       [1, 0, 3, 0, 0, 0, 0, 0], [5, 1, 10] + Array("WH-1000XM5".utf8),
-      [5, 2, 5] + Array(firmware.utf8), functions,
+      [5, 2, UInt8(firmware.utf8.count)] + Array(firmware.utf8), functions,
     ] {
       let commands = try transaction.receive(reply(bytes))
       #expect(commands.first?.table == 1 && commands.last?.payload.first != 0x68)
@@ -26,19 +26,21 @@
     firmware: "2.5.1", mode: .ambient, ambientSelected: true, focus: 1, level: 11)
   private let ambient = reply([0x67, 0x17, 1, 1, 1, 1, 11])
 
-  @Test(arguments: NoiseMode.allCases)
-  func noiseChangePreservesSettingsAndWaitsForReadback(_ target: NoiseMode) throws {
-    var initial = try query()
+  @Test(arguments: NoiseMode.allCases, ["2.5.1", "2.5.0", "10.0.12"])
+  func noiseChangePreservesSettingsAndWaitsForReadback(_ target: NoiseMode, _ firmware: String)
+    throws
+  {
+    var initial = try query(firmware: firmware)
     _ = try initial.receive(ambient)
-    #expect(initial.reading == baseline)
-    var previous = baseline
+    var previous = try #require(initial.reading)
+    #expect(previous.firmware == firmware && previous.mode == .ambient)
     var start = ambient
     if target == .ambient {
       previous = .init(
-        firmware: "2.5.1", mode: .cancelling, ambientSelected: false, focus: 1, level: 11)
+        firmware: firmware, mode: .cancelling, ambientSelected: false, focus: 1, level: 11)
       start = reply([0x67, 0x17, 1, 1, 0, 1, 11])
     }
-    var change = try query(target, previous: previous)
+    var change = try query(target, previous: previous, firmware: firmware)
     let commands = try change.receive(start)
     let write = try #require(commands.last)
     let flags: [UInt8] = [1, target == .off ? 0 : 1, target == .cancelling ? 0 : 1, 1, 11]
@@ -51,6 +53,12 @@
     #expect(change.verify().payload == [0x66, 0x17])
     var stale = change
     #expect(throws: ClipFailure.inconsistent) { _ = try stale.receive(start) }
+    if target == .off {
+      var lostSelection = change
+      #expect(throws: ClipFailure.inconsistent) {
+        _ = try lostSelection.receive(reply([0x67, 0x17, 1, 0, 0, 1, 11]))
+      }
+    }
     _ = try change.receive(reply([0x67, 0x17] + flags))
     #expect(change.reading?.mode == target)
   }
@@ -63,7 +71,14 @@
       _ = try wrong.receive(reply([5, 1, 10] + Array("WF-1000XM5".utf8)))
     }
     var old = try query(.off, previous: baseline, firmware: "2.5.0")
-    #expect(throws: ClipFailure.unsupported) { _ = try old.receive(ambient) }
+    #expect(throws: ClipFailure.inconsistent) { _ = try old.receive(ambient) }
+    var unbound = try query(.off)
+    #expect(throws: ClipFailure.unsupported) { _ = try unbound.receive(ambient) }
+    #expect(throws: ClipFailure.malformed) { _ = try query(firmware: "2..5") }
+    var unknown = XM5Transaction()
+    #expect(throws: ClipFailure.unsupported) {
+      _ = try unknown.receive(reply([1, 0, 4, 0, 0, 0, 0, 0]))
+    }
     var changed = try query(.off, previous: baseline)
     #expect(throws: ClipFailure.inconsistent) {
       _ = try changed.receive(reply([0x67, 0x17, 1, 1, 1, 0, 11]))
@@ -84,6 +99,6 @@
     try #require(outputs.first(where: \.current)?.headphone == .xm5)
     let snapshot = try await MacClipReader.noise(nil, nil)
     print("Verified WH-1000XM5 mode", snapshot.reading.mode.rawValue)
-    #expect(snapshot.reading.writable)
+    #expect(!snapshot.reading.firmware.isEmpty)
   }
 #endif
