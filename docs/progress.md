@@ -4,7 +4,7 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 
 ## Next Steps
 
-- **Current stage** — [T-019](#t-019-check-protocol-compatibility) replaces fixed firmware requirements for mode control. No public app release.
+- **Current stage** — [T-019](#t-019-check-protocol-compatibility) replaces fixed firmware requirements for mode control. The updated Mac Release build is installed locally. No public app release.
 - **Confirmed next action** — None. [T-016](#t-016-native-headphone-controls) hardware checks remain open.
 - **Recommendations** — First, with explicit approval, change and independently read all three Clip distances on Mac, then restore the original setting. This checks the hardware response beyond the fixtures. Second, check carryover after a handoff only if requested.
 - **Blockers and decisions** — Clip 2.0.3 has a fixed tap cycle. [T-012](#t-012-choose-the-iphone-output) iPhone mode reliability and [T-006](#t-006-check-whether-clip-exposes-an-iphone-compatible-service) right-only work remain deferred.
@@ -14,6 +14,8 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 ## T-019 Check protocol compatibility
 
 - Status **Completed**
+- 2026-12-17 · Installed the Mac Release build from bf4d978 in place on macOS 15.6.1. The installed bundle matched the build byte for byte and passed strict signature verification. The previous process exited and a single new menu bar instance finished launching from the installed copy. The existing login item still points to that copy and remains enabled and allowed. No sign-out or headset changes.
+- Xcode 26.3 · After installation, `./scripts/check` passed lint, 121 routine tests, both Debug builds and staged documentation checks. Four opt-in hardware tests skipped.
 - 2026-12-17 · From d5e0715, implemented the [ADR-001 revision](decisions/2026-12-13-T-001-routing.md#t-019--protocol-compatibility) for Clip on both hosts and XM5 on Mac. A fresh Clip baseline now applies to ordinary Mac mode changes as well as distance changes. Updated the [usage guide](usage.md#use-on-mac) and [A19](project-prompt.md#acceptance-criteria).
 - Four focused tests reproduced the previous rejection with only the firmware changed. After the fix, 22 focused tests passed across mode changes, distance, stale state, capabilities, malformed data and readback. No physical switching requested.
 - macOS 15.6.1 and Xcode 26.3 · `./scripts/check` passed lint, 121 routine tests, both Debug builds and staged documentation checks. Four opt-in hardware checks skipped by default. The Mac Release build passed signature verification and the installed app was left in place.
