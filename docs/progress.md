@@ -11,6 +11,14 @@ See the [task workflow](task-workflow.md) and [documentation index](README.md).
 - **Resume here** — [Protocol checks](decisions/2026-12-13-T-001-routing.md#t-019--protocol-compatibility), [Mac controls](usage.md#use-on-mac), [distance tests](../Tests/TransactionTests.swift), [tap findings](prototypes/2026-12-15-T-016-clip-taps.md) and [acceptance criteria](project-prompt.md#acceptance-criteria).
 - **Verification** — Compatible firmware fixtures passed. New firmware has no physical evidence yet. Physical distance switching, cross-host carryover, separate ear levels on iPhone, disconnect during a write, live animation and VoiceOver remain unverified.
 
+## T-020 Show Mac mode switching in a short film
+
+- Status **Completed**
+- 2026-12-17 · Produced a 32-second Chinese film from 1df6885. The [default Clip gesture](prototypes/2026-12-15-T-016-clip-taps.md) skips Background Music. The [menu demonstration](usage.md#use-on-mac) shows how to choose it, switch to XM5 and enable noise cancellation. The animation labels simulated interactions and separates pending requests from verified selections.
+- The closing figures refer to [prior Mac hardware tests](#t-016-native-headphone-controls) on Clip 2.0.3 and XM5 2.5.1. Used local [SwiftUI fixtures](../Tests/RenderTests.swift) for both sequences. No new hardware actions, playback comparisons or app changes. The local edit uses [Happier Tune by Gena Sealov](https://opengameart.org/content/happier-tune) and bundled click and transition effects.
+- HyperFrames 0.10.46 passed composition checks. Inspected all five scenes, four transitions and both confirmations. Both local H.264 exports decoded through 960 frames at 1920 × 1080 and 30 fps with 48 kHz stereo AAC. Measured the master at −14.2 LUFS and −1.4 dBTP. The editable project and videos stay outside the repository.
+- macOS 15.6.1 and Xcode 26.3 · `./scripts/check` passed lint, 121 routine tests, both Debug builds and staged documentation checks. Four opt-in hardware tests skipped.
+
 ## T-019 Check protocol compatibility
 
 - Status **Completed**
